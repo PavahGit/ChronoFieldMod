@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "chronofield:temporal_capacitor"
+        "recipe": "chronofield:temporal_capacitor"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

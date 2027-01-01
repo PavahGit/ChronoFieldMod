@@ -7,10 +7,18 @@
     "ACA"
   ],
   "key": {
-    "G": "minecraft:gold_ingot",
-    "B": "minecraft:bell",
-    "A": "minecraft:amethyst_shard",
-    "C": "minecraft:clock"
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "B": {
+      "item": "minecraft:bell"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    }
   },
   "result": {
     "id": "chronofield:temporal_bell",

@@ -7,7 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -26,7 +26,7 @@ public record GateReplayPayload(BlockPos gate, boolean reset, List<Cell> cells) 
     }
 
     public static final Type<GateReplayPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "gate_replay"));
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "gate_replay"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, GateReplayPayload> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, GateReplayPayload::gate,

@@ -20,7 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -93,7 +93,7 @@ class MultiplayerAndBugfixTest {
             buf.writeEnum(UpdateAnchorPayload.Action.APPLY_SETTINGS);
 
             UpdateAnchorPayload decoded = UpdateAnchorPayload.STREAM_CODEC.decode(buf);
-            assertEquals(List.of(Identifier.fromNamespaceAndPath("minecraft", "zombie")), decoded.filteredEntities());
+            assertEquals(List.of(ResourceLocation.fromNamespaceAndPath("minecraft", "zombie")), decoded.filteredEntities());
         } finally {
             buf.release();
         }

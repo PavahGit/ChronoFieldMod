@@ -34,7 +34,7 @@ public final class EraRules {
             "moisture", "dusted", "eye", "honey_level", "berries", "hydration");
     private static final List<Property<Integer>> COUNTS = List.of(BlockStateProperties.CANDLES,
             BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.LAYERS,
-            BlockStateProperties.FLOWER_AMOUNT, BlockStateProperties.SEGMENT_AMOUNT);
+            BlockStateProperties.FLOWER_AMOUNT);
     private static final Map<BlockState, Boolean> ELIGIBLE = new IdentityHashMap<>();
 
     private EraRules() {}
@@ -51,7 +51,8 @@ public final class EraRules {
 
     private static boolean compute(BlockState state) {
         if (state.isAir()) return true;
-        if (state.hasBlockEntity() || state.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0) return false;
+        if ((state.hasBlockEntity() && !(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock))
+                || state.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0) return false;
         Block block = state.getBlock();
         // Only the block the item itself places: a lava cauldron is not worth a cauldron
         if (!(block.asItem() instanceof BlockItem item) || item instanceof SolidBucketItem
@@ -64,17 +65,17 @@ public final class EraRules {
         for (Property<?> property : state.getProperties()) {
             if (PROGRESS.contains(property.getName())) return false;
         }
-        return !state.getValueOrElse(BlockStateProperties.EXTENDED, false);
+        return !(state.hasProperty(BlockStateProperties.EXTENDED) && state.getValue(BlockStateProperties.EXTENDED));
     }
 
     /** How many of the block's item the state is made of; the second half of a two-block thing is free. */
     public static int count(BlockState state) {
         if (state.isAir()
-                || state.getValueOrElse(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER) == DoubleBlockHalf.UPPER
-                || state.getValueOrElse(BlockStateProperties.BED_PART, BedPart.FOOT) == BedPart.HEAD) {
+                || (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER)
+                || (state.hasProperty(BlockStateProperties.BED_PART) && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD)) {
             return 0;
         }
-        if (state.getValueOrElse(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM) == SlabType.DOUBLE) return 2;
+        if (state.hasProperty(BlockStateProperties.SLAB_TYPE) && state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.DOUBLE) return 2;
         if (state.getBlock() instanceof MultifaceBlock) return MultifaceBlock.availableFaces(state).size();
         for (Property<Integer> property : COUNTS) {
             if (state.hasProperty(property)) return state.getValue(property);

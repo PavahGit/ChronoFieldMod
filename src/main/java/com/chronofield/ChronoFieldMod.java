@@ -42,12 +42,12 @@ import com.chronofield.watch.ParadoxTwins;
 import com.chronofield.watch.PocketWatchRewinder;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -60,13 +60,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -88,13 +88,13 @@ public class ChronoFieldMod implements ModInitializer {
                 ChronoFieldCommand.register(dispatcher));
 
         // Per-world start & end server tick hooks for accumulators, causality snapshots, Rewind & Loop playback
-        ServerTickEvents.START_LEVEL_TICK.register(level -> ChronoFieldManager.get(level).onStartServerTick());
-        ServerTickEvents.END_LEVEL_TICK.register(level -> ChronoFieldManager.get(level).onEndServerTick());
-        ServerTickEvents.END_LEVEL_TICK.register(TemporalRiftSpawner::tick);
-        ServerTickEvents.END_LEVEL_TICK.register(ProjectileHistory::tickLevel);
+        ServerTickEvents.START_WORLD_TICK.register(level -> ChronoFieldManager.get(level).onStartServerTick());
+        ServerTickEvents.END_WORLD_TICK.register(level -> ChronoFieldManager.get(level).onEndServerTick());
+        ServerTickEvents.END_WORLD_TICK.register(TemporalRiftSpawner::tick);
+        ServerTickEvents.END_WORLD_TICK.register(ProjectileHistory::tickLevel);
 
         // Chunk load/unload safety: auto-pause fields spanning unloaded chunks & activate structure Stasis anchors
-        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
             ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(level);
             if (mgr != null) mgr.onChunkStatusChanged(chunk.getPos());
             for (var be : chunk.getBlockEntities().values()) {
@@ -136,7 +136,7 @@ public class ChronoFieldMod implements ModInitializer {
                     && ModEnchantments.has(player.getItemInHand(hand), ModEnchantments.CHRONO_GUARD)) {
                 HeldProjectiles.release(sp, HeldProjectiles.Kind.CAUGHT);
             }
-            return InteractionResult.PASS;
+            return net.minecraft.world.InteractionResultHolder.pass(player.getItemInHand(hand));
         });
 
         // Sneak + Right-Click with fuel fills a capacitor in one go. Also handles Sneak + Right-Click
@@ -206,18 +206,18 @@ public class ChronoFieldMod implements ModInitializer {
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             BlockActionCapture.onEntityAdded(entity, level);
-            if (entity instanceof Spider spider && spider.entityTags().contains("chronofield_jockey")) {
+            if (entity instanceof Spider spider && spider.getTags().contains("chronofield_jockey")) {
                 spider.removeTag("chronofield_jockey");
                 if (spider.getPassengers().isEmpty()) {
-                    var rider = EntityTypes.SKELETON.create(level, EntitySpawnReason.STRUCTURE);
+                    var rider = EntityType.SKELETON.create(level);
                     if (rider != null) {
-                        rider.snapTo(spider.getX(), spider.getY(), spider.getZ(), spider.getYRot(), 4.0f);
+                        rider.moveTo(spider.getX(), spider.getY(), spider.getZ(), spider.getYRot(), 4.0f);
                         rider.setPersistenceRequired();
                         rider.setItemSlot(EquipmentSlot.HEAD,
                                 new ItemStack(level.getRandom().nextBoolean() ? Items.IRON_HELMET : Items.CHAINMAIL_HELMET));
                         rider.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
                         level.addFreshEntity(rider);
-                        rider.startRiding(spider, true, false);
+                        rider.startRiding(spider, true);
                     }
                 }
             }
@@ -252,8 +252,8 @@ public class ChronoFieldMod implements ModInitializer {
             if (entity instanceof AbstractArrow arrow && arrow.getOwner() instanceof ServerPlayer player
                     && player.level() == level
                     && arrow.tickCount == 0 && arrow.position().distanceToSqr(player.getEyePosition()) <= 9.0
-                    && !arrow.entityTags().contains(ParadoxTwins.TWIN_ARROW_TAG)
-                    && !arrow.entityTags().contains(EchoVials.VIAL_ARROW_TAG)) {
+                    && !arrow.getTags().contains(ParadoxTwins.TWIN_ARROW_TAG)
+                    && !arrow.getTags().contains(EchoVials.VIAL_ARROW_TAG)) {
                 ParadoxTwins.onArrowShot(player, arrow);
                 TemporalTickScheduler.onPlayerShootArrow(level, player, arrow);
                 HeldProjectiles.onArrowShot(level, player, arrow);
@@ -342,7 +342,7 @@ public class ChronoFieldMod implements ModInitializer {
             if (!world.isClientSide() && world instanceof ServerLevel serverLevel
                     && player instanceof ServerPlayer sp && !sp.isSpectator() && !sp.isDeadOrDying()
                     && entity instanceof Projectile proj
-                    && !proj.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) {
+                    && !proj.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) {
                 ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(serverLevel);
                 if (mgr != null && !mgr.isStasisFrozen(sp.getUUID())
                         && (mgr.getPhaseShiftPhysics().isLockedInStasis(proj.getUUID())
@@ -357,9 +357,9 @@ public class ChronoFieldMod implements ModInitializer {
         // Sync active ChronoFields when a player joins, changes dimensions, or respawns
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-            ChronoFieldManager.get(player.level()).syncAllToPlayer(player);
+            ChronoFieldManager.get(player.serverLevel()).syncAllToPlayer(player);
         });
-        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
             var server = destination.getServer();
             TemporalTickScheduler.clearPlayerAccelerationAttributes(player);
             ChronoFieldManager.releaseStasisPlayerEverywhere(player.getUUID());
@@ -407,11 +407,11 @@ public class ChronoFieldMod implements ModInitializer {
                 ChronoGates.forget(oldPlayer.getUUID());
                 ChronoGates.forgetPending(oldPlayer.getUUID());
             }
-            ChronoFieldManager.get(newPlayer.level()).syncAllToPlayer(newPlayer);
+            ChronoFieldManager.get(newPlayer.serverLevel()).syncAllToPlayer(newPlayer);
         });
 
         // Clean up managers on world unload / server stop
-        ServerLevelEvents.UNLOAD.register((server, level) -> {
+        ServerWorldEvents.UNLOAD.register((server, level) -> {
             ChronoFieldManager.clearLevel(level);
             FluxRelayBlockEntity.clearLevel(level);
             TemporalCapacitorBlockEntity.clearLevel(level);
@@ -447,6 +447,10 @@ public class ChronoFieldMod implements ModInitializer {
             ModNetworking.clearRateLimits();
         });
 
-        LOGGER.info("ChronoField initialized for Minecraft 26.4 (Fabric).");
+        net.fabricmc.fabric.api.registry.FabricBrewingRecipeRegistryBuilder.BUILD.register(builder -> {
+            builder.addMix(net.minecraft.world.item.alchemy.Potions.AWKWARD, net.minecraft.world.item.Items.CLOCK, ModRegistry.TEMPORAL_IMMUNITY_POTION);
+            builder.addMix(ModRegistry.TEMPORAL_IMMUNITY_POTION, net.minecraft.world.item.Items.REDSTONE, ModRegistry.LONG_TEMPORAL_IMMUNITY_POTION);
+        });
+        LOGGER.info("ChronoField initialized for Minecraft 1.21.1 (Fabric).");
     }
 }

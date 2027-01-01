@@ -4,7 +4,7 @@ import com.chronofield.ChronoFieldMod;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public record RewindEntityAnimPayload(List<Entry> entries) implements CustomPack
     ) {}
 
     public static final Type<RewindEntityAnimPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "rewind_entity_anim")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "rewind_entity_anim")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RewindEntityAnimPayload> STREAM_CODEC =

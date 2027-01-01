@@ -23,7 +23,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -105,24 +105,24 @@ public final class HeldProjectiles {
     private static final List<Homing> HOMING = new ArrayList<>();
 
     /** What a player blocking with a Chrono Guard shield does to a projectile; see EntityMixin. */
-    public static final ProjectileDeflection CATCH = (projectile, entity, random, power) -> {
+    public static final ProjectileDeflection CATCH = (projectile, entity, random) -> {
         if (entity instanceof ServerPlayer player) catchProjectile(player, projectile);
     };
 
     private HeldProjectiles() {}
 
     public static boolean canCatch(ServerPlayer player, Projectile projectile) {
-        if (player.isSpectator() || !ModEnchantments.has(player.getItemBlockingWith(), ModEnchantments.CHRONO_GUARD)) {
+        if (player.isSpectator() || !ModEnchantments.has((player.isBlocking() ? player.getUseItem() : net.minecraft.world.item.ItemStack.EMPTY), ModEnchantments.CHRONO_GUARD)) {
             return false;
         }
         if (projectile instanceof net.minecraft.world.entity.projectile.FishingHook
-                || projectile instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
+                || projectile instanceof net.minecraft.world.entity.projectile.ThrownEnderpearl
                 || projectile instanceof ReturnPearlEntity
-                || projectile instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident) {
+                || projectile instanceof net.minecraft.world.entity.projectile.ThrownTrident) {
             return false;
         }
-        if (projectile.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
-        if (ChronoFieldManager.get(player.level()).isEntityInLocalStasis(projectile.getUUID())) return false;
+        if (projectile.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (ChronoFieldManager.get(player.serverLevel()).isEntityInLocalStasis(projectile.getUUID())) return false;
         if (count(player, Kind.CAUGHT) >= MAX_PER_KIND) return false;
         // Same arc as the shield itself: only what comes at its front
         Vec3 to = projectile.position().subtract(player.position());
@@ -131,7 +131,7 @@ public final class HeldProjectiles {
     }
 
     private static void catchProjectile(ServerPlayer player, Projectile projectile) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         Vec3 eye = player.getEyePosition();
         Vec3 toward = projectile.position().subtract(eye);
         if (toward.lengthSqr() < 1.0E-4) toward = player.getLookAngle();
@@ -156,7 +156,7 @@ public final class HeldProjectiles {
     /** Holds an arrow just shot from a Delay weapon. */
     public static void onArrowShot(ServerLevel level, ServerPlayer player, AbstractArrow arrow) {
         if (!ModEnchantments.has(arrow.getWeaponItem(), ModEnchantments.DELAY)) return;
-        if (arrow.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
+        if (arrow.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
         Held held = held(player);
         ensureDimension(level.getServer(), held, level.dimension());
         List<UUID> delayed = held.delayed;
@@ -177,7 +177,7 @@ public final class HeldProjectiles {
     public static MarkResult mark(ServerPlayer player) {
         Held held = BY_PLAYER.get(player.getUUID());
         if (held == null) return MarkResult.NO_ARROW;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         ChronoFieldManager manager = ChronoFieldManager.get(level);
         prune(manager, level, held);
         UUID arrow = null;
@@ -195,12 +195,12 @@ public final class HeldProjectiles {
 
         held.marks.put(arrow, target.getUUID());
         double y = target.getY() + target.getBbHeight() * 0.5;
-        level.sendParticles(player, ParticleTypes.GLOW, true, false, target.getX(), y, target.getZ(),
+        level.sendParticles(player, ParticleTypes.GLOW, true, target.getX(), y, target.getZ(),
                 10, target.getBbWidth() * 0.4, target.getBbHeight() * 0.4, target.getBbWidth() * 0.4, 0.0);
         level.playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.2f + 0.05f * Math.min(number, 12));
-        player.sendOverlayMessage(Component.translatable("message.chronofield.delay_marked",
-                number, held.delayed.size(), target.getDisplayName()));
+        player.displayClientMessage(Component.translatable("message.chronofield.delay_marked",
+                number, held.delayed.size(), target.getDisplayName()), true);
         return MarkResult.MARKED;
     }
 
@@ -215,7 +215,7 @@ public final class HeldProjectiles {
         EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, eye, end, area,
                 e -> e instanceof LivingEntity living && living.isAlive() && !e.isSpectator() && e != player
                         && !(e instanceof Player other && (other.isCreative() || !player.canHarmPlayer(other)))
-                        && !e.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                        && !e.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                         && !ModEnchantments.hasTemporalProtection(e), eye.distanceToSqr(end));
         return hit != null && hit.getEntity() instanceof LivingEntity living ? living : null;
     }
@@ -231,7 +231,7 @@ public final class HeldProjectiles {
                 || creature.isSpectator() || HOMING.size() >= MAX_HOMING) {
             return false;
         }
-        if (creature.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+        if (creature.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                 || ModEnchantments.hasTemporalProtection(creature)) {
             return false;
         }
@@ -252,7 +252,7 @@ public final class HeldProjectiles {
         if (held == null) return 0;
         List<UUID> ids = held.of(kind);
         if (ids.isEmpty()) return 0;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         ChronoFieldManager manager = ChronoFieldManager.get(level);
         Vec3 target = kind == Kind.CAUGHT
                 ? PhaseCaliperItem.computeAimTargetPoint(level, player, player.getEyePosition(), player.getLookAngle(), AIM_RANGE)
@@ -268,8 +268,8 @@ public final class HeldProjectiles {
             } else if (target != null && entity instanceof Projectile projectile) {
                 Vec3 dir = target.subtract(projectile.position());
                 manager.getPhaseShiftPhysics().redirectFrozenEntity(projectile, dir.lengthSqr() < 1.0E-4 ? player.getLookAngle() : dir, 1.6);
-                if (!(projectile instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident)
-                        && !(projectile instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl)
+                if (!(projectile instanceof net.minecraft.world.entity.projectile.ThrownTrident)
+                        && !(projectile instanceof net.minecraft.world.entity.projectile.ThrownEnderpearl)
                         && !(projectile instanceof net.minecraft.world.entity.projectile.FishingHook)) {
                     projectile.setOwner(player);
                 }
@@ -314,12 +314,12 @@ public final class HeldProjectiles {
                 it.remove();
                 continue;
             }
-            if (held.dimension != null && !held.dimension.equals(player.level().dimension())) {
+            if (held.dimension != null && !held.dimension.equals(player.serverLevel().dimension())) {
                 dropCaughtAndClear(server, held);
                 it.remove();
                 continue;
             }
-            ChronoFieldManager manager = ChronoFieldManager.getIfPresent(player.level());
+            ChronoFieldManager manager = ChronoFieldManager.getIfPresent(player.serverLevel());
             if (manager == null) {
                 held.caught.clear();
                 held.delayed.clear();
@@ -327,9 +327,9 @@ public final class HeldProjectiles {
                 it.remove();
                 continue;
             }
-            prune(manager, player.level(), held);
+            prune(manager, player.serverLevel(), held);
             tickCaught(manager, player, held);
-            if (!held.marks.isEmpty()) launchExpiringMarks(manager, player, player.level(), held);
+            if (!held.marks.isEmpty()) launchExpiringMarks(manager, player, player.serverLevel(), held);
             if (!held.marks.isEmpty() && server.getTickCount() % MARK_SHOW_INTERVAL == 0) showMarks(player, held);
             if (held.caught.isEmpty() && held.delayed.isEmpty()) it.remove();
         }
@@ -361,11 +361,11 @@ public final class HeldProjectiles {
 
     /** A glint on each marked creature, for the player who marked it only. */
     private static void showMarks(ServerPlayer player, Held held) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         Set<UUID> shown = new HashSet<>();
         for (UUID target : held.marks.values()) {
             if (!shown.add(target) || !(level.getEntity(target) instanceof LivingEntity creature) || !creature.isAlive()) continue;
-            level.sendParticles(player, ParticleTypes.GLOW, true, false, creature.getX(), creature.getY() + creature.getBbHeight() + 0.3,
+            level.sendParticles(player, ParticleTypes.GLOW, true, creature.getX(), creature.getY() + creature.getBbHeight() + 0.3,
                     creature.getZ(), 2, 0.1, 0.05, 0.1, 0.0);
         }
     }
@@ -398,8 +398,8 @@ public final class HeldProjectiles {
             double speed = Math.max(MIN_HOMING_SPEED, motion.length());
             // The arrow's own drop is put back each tick, so it flies straight at the creature
             arrow.setDeltaMovement(toward.normalize().scale(speed));
-            arrow.needsSync = true;
-            arrow.syncVelocity = true;
+            arrow.hasImpulse = true;
+            arrow.hurtMarked = true;
         }
     }
 
@@ -419,7 +419,7 @@ public final class HeldProjectiles {
             held.aimPitch = player.getXRot();
         }
         for (UUID id : held.caught) {
-            Entity entity = player.level().getEntity(id);
+            Entity entity = player.serverLevel().getEntity(id);
             if (entity == null) continue;
             if (manager.getLocalStasisRemaining(id) <= 1) {
                 // Its time ran out: it falls instead of flying at whatever the player looks at now

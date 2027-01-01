@@ -10,7 +10,7 @@ import com.chronofield.item.RiftBarometerItem;
 import com.chronofield.registry.ModEnchantments;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -41,7 +41,7 @@ public final class PhaseCaliperHud {
 
     private PhaseCaliperHud() {}
 
-    public static void extractHud(GuiGraphicsExtractor graphics) {
+    public static void extractHud(GuiGraphics graphics) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         if (player == null) return;
@@ -77,7 +77,7 @@ public final class PhaseCaliperHud {
     }
 
     private static void renderFieldImmersionOverlay(
-            GuiGraphicsExtractor graphics, int w, int h, ClientFieldCache.ClientField field
+            GuiGraphics graphics, int w, int h, ClientFieldCache.ClientField field
     ) {
         int tintColor;
         int borderColor;
@@ -152,7 +152,7 @@ public final class PhaseCaliperHud {
     }
 
     private static int renderCaliperTelemetry(
-            GuiGraphicsExtractor graphics,
+            GuiGraphics graphics,
             Minecraft mc,
             Player player,
             ItemStack caliper,
@@ -288,7 +288,7 @@ public final class PhaseCaliperHud {
         if (hit instanceof EntityHitResult ehr) {
             Entity e = ehr.getEntity();
             Component state;
-            if (e.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+            if (e.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                     || (!ClientFieldCache.isEntityInsideAnomaly(e) && ModEnchantments.hasTemporalProtection(e))) {
                 state = Component.translatable("hud.chronofield.target_normal");
             } else if (ClientFieldCache.isEntityInLocalStasis(e.getId())) {
@@ -341,18 +341,18 @@ public final class PhaseCaliperHud {
 
         int borderCol = (targetField != null && targetField.overloaded) ? 0xFFE11D48 : 0xCC38BDF8;
         graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xB00B1220);
-        graphics.outline(panelX, panelY, panelW, panelH, borderCol);
+        graphics.renderOutline(panelX, panelY, panelW, panelH, borderCol);
 
         int y = panelY + 6;
         for (HudLine line : lines) {
-            graphics.text(font, line.text(), panelX + 7, y, line.color());
+            graphics.drawString(font, line.text(), panelX + 7, y, line.color());
             y += 11;
         }
         return panelY + panelH + 4;
     }
 
     private static void renderRiftBarometer(
-            GuiGraphicsExtractor graphics,
+            GuiGraphics graphics,
             Minecraft mc,
             ClientFieldCache.ClientField field,
             int panelY
@@ -409,11 +409,11 @@ public final class PhaseCaliperHud {
         int panelH = lines.size() * 11 + 10;
 
         graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xB00B1220);
-        graphics.outline(panelX, panelY, panelW, panelH, borderCol);
+        graphics.renderOutline(panelX, panelY, panelW, panelH, borderCol);
 
         int y = panelY + 6;
         for (HudLine line : lines) {
-            graphics.text(font, line.text(), panelX + 7, y, line.color());
+            graphics.drawString(font, line.text(), panelX + 7, y, line.color());
             y += 11;
         }
     }

@@ -7,9 +7,15 @@
     "CAC"
   ],
   "key": {
-    "C": "minecraft:copper_ingot",
-    "A": "minecraft:amethyst_shard",
-    "D": "minecraft:dispenser"
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "D": {
+      "item": "minecraft:dispenser"
+    }
   },
   "result": {
     "id": "chronofield:projectile_redirector",

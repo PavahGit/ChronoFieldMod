@@ -7,10 +7,18 @@
     "RCR"
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "C": "minecraft:copper_ingot",
-    "E": "minecraft:ender_pearl",
-    "R": "minecraft:redstone"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "E": {
+      "item": "minecraft:ender_pearl"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "id": "chronofield:flux_relay",

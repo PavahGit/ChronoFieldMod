@@ -105,10 +105,10 @@ public final class TimeBuffers {
         }
 
         // Let Time Debt / non-applicable hits stay clean; only intercept real damage
-        ServerLevel level = player.level();
-        if (player.isInvulnerableTo(level, source)) return true;
+        ServerLevel level = player.serverLevel();
+        if (player.isInvulnerableTo(source)) return true;
         // During active vanilla i-frames, do not halve a hit that would otherwise land its excess over lastHurt
-        if (player.getInvulnerableTime() > 10
+        if (player.invulnerableTime > 10
                 && amount * 0.5f <= ((LivingEntityAccessor) player).chronofield$getLastHurt()) {
             return true;
         }
@@ -117,7 +117,7 @@ public final class TimeBuffers {
         boolean hurt;
         splitting = true;
         try {
-            hurt = player.hurtServer(level, source, amount * 0.5f);
+            hurt = player.hurt(source, amount * 0.5f);
         } finally {
             splitting = false;
         }
@@ -198,19 +198,19 @@ public final class TimeBuffers {
     }
 
     private static void applyDrainSlice(ServerPlayer player, float slice) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         LivingEntityAccessor acc = (LivingEntityAccessor) player;
-        int savedInvuln = player.getInvulnerableTime();
+        int savedInvuln = player.invulnerableTime;
         float savedLastHurt = acc.chronofield$getLastHurt();
         DamageSource source = new DamageSource(
                 level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(TEMPORAL_DRAIN_TYPE));
         draining = true;
         try {
-            player.setInvulnerableTime(0);
-            player.hurtServer(level, source, slice);
+            player.invulnerableTime = 0;
+            player.hurt(source, slice);
         } finally {
             draining = false;
-            player.setInvulnerableTime(savedInvuln);
+            player.invulnerableTime = savedInvuln;
             acc.chronofield$setLastHurt(savedLastHurt);
         }
     }
@@ -218,20 +218,20 @@ public final class TimeBuffers {
     private static void sendBufferHud(ServerPlayer player, BufferEntry entry) {
         String dmg = String.format(Locale.ROOT, "%.1f", entry.pendingDamage);
         String secs = String.format(Locale.ROOT, "%.1f", Math.max(0, entry.ticksRemaining) / 20.0);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.time_buffer_active", dmg, secs));
+        player.displayClientMessage(Component.translatable("message.chronofield.time_buffer_active", dmg, secs), true);
     }
 
     /** Wipes any pending buffered damage when the player rewinds via Pocket Watch or Time Lock. */
     public static boolean clearOnRewind(ServerPlayer player) {
         BufferEntry removed = BUFFERS.remove(player.getUUID());
         if (removed == null || removed.pendingDamage <= MIN_SLICE) return false;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.4f);
         level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(),
                 12, 0.3, 0.5, 0.3, 0.03);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.time_buffer_cleansed",
-                String.format(Locale.ROOT, "%.1f", removed.pendingDamage)));
+        player.displayClientMessage(Component.translatable("message.chronofield.time_buffer_cleansed",
+                String.format(Locale.ROOT, "%.1f", removed.pendingDamage)), true);
         return true;
     }
 

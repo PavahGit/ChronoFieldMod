@@ -11,9 +11,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -86,8 +86,8 @@ public class EchoPlatformBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putInt("RemainingTicks", remainingTicks);
         if (ownerId != null) {
             output.putString("Owner", ownerId.toString());
@@ -95,11 +95,11 @@ public class EchoPlatformBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        this.remainingTicks = Math.clamp(input.getIntOr("RemainingTicks", DEFAULT_LIFETIME_TICKS), 1, DEFAULT_LIFETIME_TICKS);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        this.remainingTicks = Math.clamp(input.contains("RemainingTicks") ? input.getInt("RemainingTicks") : DEFAULT_LIFETIME_TICKS, 1, DEFAULT_LIFETIME_TICKS);
         try {
-            String raw = input.getStringOr("Owner", "");
+            String raw = input.getString("Owner");
             this.ownerId = raw.isEmpty() ? null : UUID.fromString(raw);
         } catch (IllegalArgumentException e) {
             this.ownerId = null;

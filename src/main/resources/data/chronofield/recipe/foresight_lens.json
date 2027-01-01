@@ -7,10 +7,18 @@
     " A "
   ],
   "key": {
-    "G": "minecraft:gold_ingot",
-    "S": "minecraft:spyglass",
-    "C": "minecraft:clock",
-    "A": "minecraft:amethyst_shard"
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "S": {
+      "item": "minecraft:spyglass"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    }
   },
   "result": {
     "id": "chronofield:foresight_lens",

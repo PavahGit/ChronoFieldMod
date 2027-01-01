@@ -25,18 +25,18 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -47,7 +47,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Optional;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -74,7 +76,7 @@ public class PhaseCaliperItem extends Item {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return null;
         CompoundTag tag = data.copyTag();
-        return tag.contains(KEY_POS1) ? BlockPos.of(tag.getLongOr(KEY_POS1, 0L)) : null;
+        return tag.contains(KEY_POS1) ? BlockPos.of(com.chronofield.core.NbtCompat.getLong(tag, KEY_POS1, 0L)) : null;
     }
 
     @Nullable
@@ -82,14 +84,14 @@ public class PhaseCaliperItem extends Item {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return null;
         CompoundTag tag = data.copyTag();
-        return tag.contains(KEY_POS2) ? BlockPos.of(tag.getLongOr(KEY_POS2, 0L)) : null;
+        return tag.contains(KEY_POS2) ? BlockPos.of(com.chronofield.core.NbtCompat.getLong(tag, KEY_POS2, 0L)) : null;
     }
 
     @Nullable
     public static String getLinkSourceField(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return null;
-        String val = data.copyTag().getStringOr(KEY_LINK_SOURCE_FIELD, "");
+        String val = com.chronofield.core.NbtCompat.getString(data.copyTag(), KEY_LINK_SOURCE_FIELD, "");
         return val.isEmpty() ? null : val;
     }
 
@@ -122,12 +124,12 @@ public class PhaseCaliperItem extends Item {
                 ChronoField clickedField = anchor.getOrCreateField(serverLevel);
                 String linkSource = getLinkSourceField(stack);
                 if (linkSource == null) {
-                    String dim = serverLevel.dimension().identifier().toString();
+                    String dim = serverLevel.dimension().location().toString();
                     updateCustomData(stack, tag -> {
                         tag.putString(KEY_LINK_SOURCE_FIELD, anchor.getFieldId());
                         tag.putString(KEY_LINK_SOURCE_DIMENSION, dim);
                     });
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.link_source_set", anchor.getFieldId()));
+                    player.displayClientMessage(Component.translatable("message.chronofield.link_source_set", anchor.getFieldId()), true);
                 } else if (linkSource.equals(anchor.getFieldId())) {
                     // Clicking the same anchor clears its outgoing link
                     if (clickedField != null) {
@@ -144,11 +146,12 @@ public class PhaseCaliperItem extends Item {
                         tag.remove(KEY_LINK_SOURCE_FIELD);
                         tag.remove(KEY_LINK_SOURCE_DIMENSION);
                     });
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.link_cleared", anchor.getFieldId()));
+                    player.displayClientMessage(Component.translatable("message.chronofield.link_cleared", anchor.getFieldId()), true);
                 } else {
-                    String storedDim = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                            .copyTag().getStringOr(KEY_LINK_SOURCE_DIMENSION, "");
-                    String currentDim = serverLevel.dimension().identifier().toString();
+                    String storedDim = com.chronofield.core.NbtCompat.getString(
+                            stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag(),
+                            KEY_LINK_SOURCE_DIMENSION, "");
+                    String currentDim = serverLevel.dimension().location().toString();
                     ChronoField newSource = (storedDim.isEmpty() || storedDim.equals(currentDim))
                             ? manager.getField(linkSource) : null;
                     if (newSource == null) {
@@ -156,9 +159,9 @@ public class PhaseCaliperItem extends Item {
                             tag.remove(KEY_LINK_SOURCE_FIELD);
                             tag.remove(KEY_LINK_SOURCE_DIMENSION);
                         });
-                        player.sendOverlayMessage(Component.translatable("message.chronofield.selection_cleared"));
+                        player.displayClientMessage(Component.translatable("message.chronofield.selection_cleared"), true);
                     } else if (newSource.getAnchorPos() != null && !serverLevel.isLoaded(newSource.getAnchorPos())) {
-                        player.sendOverlayMessage(Component.translatable("message.chronofield.anchor_locked"));
+                        player.displayClientMessage(Component.translatable("message.chronofield.anchor_locked"), true);
                         return InteractionResult.CONSUME;
                     } else if (newSource.getAnchorPos() != null
                             && serverLevel.getBlockEntity(newSource.getAnchorPos()) instanceof ChronoAnchorBlockEntity sourceAnchor
@@ -178,7 +181,7 @@ public class PhaseCaliperItem extends Item {
                             tag.remove(KEY_LINK_SOURCE_DIMENSION);
                         });
                         serverLevel.playSound(null, clicked, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.6f, 1.6f);
-                        player.sendOverlayMessage(Component.translatable("message.chronofield.link_created", clickedField.getId(), linkSource));
+                        player.displayClientMessage(Component.translatable("message.chronofield.link_created", clickedField.getId(), linkSource), true);
                     }
                 }
                 return InteractionResult.CONSUME;
@@ -194,7 +197,7 @@ public class PhaseCaliperItem extends Item {
                         tag.remove(KEY_POS2);
                     });
                     serverLevel.playSound(null, clicked, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8f, 1.4f);
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.bounds_applied", anchor.getFieldId()));
+                    player.displayClientMessage(Component.translatable("message.chronofield.bounds_applied", anchor.getFieldId()), true);
                 }
                 return InteractionResult.CONSUME;
             }
@@ -212,10 +215,10 @@ public class PhaseCaliperItem extends Item {
         // Normal block clicked -> Pos1 / Pos2 selection
         if (player.isShiftKeyDown()) {
             updateCustomData(stack, tag -> tag.putLong(KEY_POS2, clicked.asLong()));
-            player.sendOverlayMessage(Component.translatable("message.chronofield.pos2_set", clicked.getX(), clicked.getY(), clicked.getZ()));
+            player.displayClientMessage(Component.translatable("message.chronofield.pos2_set", clicked.getX(), clicked.getY(), clicked.getZ()), true);
         } else {
             updateCustomData(stack, tag -> tag.putLong(KEY_POS1, clicked.asLong()));
-            player.sendOverlayMessage(Component.translatable("message.chronofield.pos1_set", clicked.getX(), clicked.getY(), clicked.getZ()));
+            player.displayClientMessage(Component.translatable("message.chronofield.pos1_set", clicked.getX(), clicked.getY(), clicked.getZ()), true);
         }
         serverLevel.playSound(null, clicked, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.8f);
         return InteractionResult.CONSUME;
@@ -225,21 +228,21 @@ public class PhaseCaliperItem extends Item {
     private static void linkGate(ServerLevel level, ServerPlayer player, ItemStack stack, ChronoGateBlockEntity gate) {
         if (!gate.mayConfigure(player)) return;
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        String dimension = level.dimension().identifier().toString();
-        BlockPos source = tag.getLong(KEY_LINK_SOURCE_GATE).map(BlockPos::of).orElse(null);
+        String dimension = level.dimension().location().toString();
+        BlockPos source = tag.contains(KEY_LINK_SOURCE_GATE) ? BlockPos.of(tag.getLong(KEY_LINK_SOURCE_GATE)) : null;
         BlockPos clicked = gate.getBlockPos();
-        if (source == null || !dimension.equals(tag.getStringOr(KEY_LINK_SOURCE_GATE_DIMENSION, ""))) {
+        if (source == null || !dimension.equals(com.chronofield.core.NbtCompat.getString(tag, KEY_LINK_SOURCE_GATE_DIMENSION, ""))) {
             updateCustomData(stack, data -> {
                 data.putLong(KEY_LINK_SOURCE_GATE, clicked.asLong());
                 data.putString(KEY_LINK_SOURCE_GATE_DIMENSION, dimension);
             });
-            player.sendOverlayMessage(Component.translatable("message.chronofield.gate_link_source"));
+            player.displayClientMessage(Component.translatable("message.chronofield.gate_link_source"), true);
             return;
         }
         String result = "message.chronofield.selection_cleared";
         if (!source.equals(clicked)) {
             if (source.distSqr(clicked) > ChronoGates.PAIR_RANGE * ChronoGates.PAIR_RANGE) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.gate_too_far"));
+                player.displayClientMessage(Component.translatable("message.chronofield.gate_too_far"), true);
                 return;
             }
             if (level.isLoaded(source) && level.getBlockEntity(source) instanceof ChronoGateBlockEntity start) {
@@ -249,7 +252,7 @@ public class PhaseCaliperItem extends Item {
             }
         }
         clearGateLink(stack);
-        player.sendOverlayMessage(Component.translatable(result));
+        player.displayClientMessage(Component.translatable(result), true);
     }
 
     private static void clearGateLink(ItemStack stack) {
@@ -262,12 +265,12 @@ public class PhaseCaliperItem extends Item {
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
         // Cancelling a player's server tick would break their connection
-        if (player.isSpectator() || target instanceof Player || !target.isAlive() || player.getCooldowns().isOnCooldown(stack)) {
+        if (player.isSpectator() || target instanceof Player || !target.isAlive() || player.getCooldowns().isOnCooldown(stack.getItem())) {
             return InteractionResult.PASS;
         }
         if (player.level().isClientSide()) return InteractionResult.SUCCESS;
-        if (target.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES) || ModEnchantments.hasTemporalProtection(target)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.entity_immune"));
+        if (target.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES) || ModEnchantments.hasTemporalProtection(target)) {
+            player.displayClientMessage(Component.translatable("message.chronofield.entity_immune"), true);
             return InteractionResult.FAIL;
         }
 
@@ -277,21 +280,22 @@ public class PhaseCaliperItem extends Item {
         ChronoFieldManager.get(serverLevel).applyLocalEntityStasis(target.getUUID(), stasisTicks);
         serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), 16, 0.4, 0.6, 0.4, 0.02);
         serverLevel.playSound(null, target.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.5f);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.entity_stasis", target.getName(), stasisTicks / 20.0f));
+        player.displayClientMessage(Component.translatable("message.chronofield.entity_stasis", target.getName(), stasisTicks / 20.0f), true);
         if (!player.isCreative()) {
-            player.getCooldowns().addCooldown(stack, 40);
+            player.getCooldowns().addCooldown(stack.getItem(), 40);
         }
         return InteractionResult.CONSUME;
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack chronofield$handStack = player.getItemInHand(hand);
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (level.isClientSide()) return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
 
         ServerLevel serverLevel = (ServerLevel) level;
         if (!player.isShiftKeyDown() && TemporalRiftSpawner.tryCollapseRift(serverLevel, (ServerPlayer) player)) {
-            return InteractionResult.CONSUME;
+            return InteractionResultHolder.consume(chronofield$handStack);
         }
         ChronoFieldManager manager = ChronoFieldManager.get(serverLevel);
 
@@ -304,7 +308,7 @@ public class PhaseCaliperItem extends Item {
             AABB areaBox = player.getBoundingBox().inflate(12.0);
             List<Projectile> frozenProjectiles = serverLevel.getEntitiesOfClass(Projectile.class, areaBox,
                     p -> !p.isRemoved()
-                            && !p.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                            && !p.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                             && canRedirectProjectile(player, p)
                             && (manager.getPhaseShiftPhysics().isLockedInStasis(p.getUUID())
                             || manager.isEntityInLocalStasis(p.getUUID())
@@ -321,8 +325,8 @@ public class PhaseCaliperItem extends Item {
                     serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, proj.getX(), proj.getY(), proj.getZ(), 8, 0.2, 0.2, 0.2, 0.05);
                 }
                 serverLevel.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.65f);
-                player.sendOverlayMessage(Component.translatable("message.chronofield.area_redirect", frozenProjectiles.size()));
-                return InteractionResult.CONSUME;
+                player.displayClientMessage(Component.translatable("message.chronofield.area_redirect", frozenProjectiles.size()), true);
+                return InteractionResultHolder.consume(chronofield$handStack);
             }
 
             updateCustomData(stack, tag -> {
@@ -332,8 +336,8 @@ public class PhaseCaliperItem extends Item {
                 tag.remove(KEY_LINK_SOURCE_DIMENSION);
             });
             clearGateLink(stack);
-            player.sendOverlayMessage(Component.translatable("message.chronofield.selection_cleared"));
-            return InteractionResult.CONSUME;
+            player.displayClientMessage(Component.translatable("message.chronofield.selection_cleared"), true);
+            return InteractionResultHolder.consume(chronofield$handStack);
         }
 
         // 2. Plain Right-Click: Raycast for nearby projectile/entity in front of player (Single Redirect or Local Stasis)
@@ -343,7 +347,7 @@ public class PhaseCaliperItem extends Item {
         AABB searchBox = player.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1.5);
         List<Entity> candidates = serverLevel.getEntities(player, searchBox,
                 e -> e.isAlive() && !e.isSpectator() && !(e instanceof Player) && !(e instanceof EchoPhantomEntity)
-                        && !e.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES));
+                        && !e.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES));
 
         Entity bestTarget = null;
         double bestDist = Double.MAX_VALUE;
@@ -367,36 +371,36 @@ public class PhaseCaliperItem extends Item {
 
             if (frozen && (bestTarget instanceof Projectile || PhaseShiftPhysics.isMomentumSubject(bestTarget))) {
                 if (bestTarget instanceof Projectile proj && !canRedirectProjectile(player, proj)) {
-                    return InteractionResult.PASS;
+                    return InteractionResultHolder.pass(chronofield$handStack);
                 }
                 // Redirect the frozen projectile / TNT / falling block toward where the player is aiming!
                 manager.getPhaseShiftPhysics().redirectFrozenEntity(bestTarget, look, 2.2);
                 serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, bestTarget.getX(), bestTarget.getY(), bestTarget.getZ(), 10, 0.2, 0.2, 0.2, 0.05);
                 serverLevel.playSound(null, bestTarget.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.5f);
-                player.sendOverlayMessage(Component.translatable("message.chronofield.projectile_redirected"));
-                return InteractionResult.CONSUME;
+                player.displayClientMessage(Component.translatable("message.chronofield.projectile_redirected"), true);
+                return InteractionResultHolder.consume(chronofield$handStack);
             } else {
                 if (!serverLevel.mayInteract(player, bestTarget.blockPosition())) {
-                    return InteractionResult.PASS;
+                    return InteractionResultHolder.pass(chronofield$handStack);
                 }
                 if (ModEnchantments.hasTemporalProtection(bestTarget)) {
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.entity_immune"));
-                    return InteractionResult.FAIL;
+                    player.displayClientMessage(Component.translatable("message.chronofield.entity_immune"), true);
+                    return InteractionResultHolder.fail(chronofield$handStack);
                 }
                 // Apply single-entity local stasis
                 int ticks = ChronoFieldConfig.get().caliperEntityStasisTicks;
                 manager.applyLocalEntityStasis(bestTarget.getUUID(), ticks);
                 serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, bestTarget.getX(), bestTarget.getY(), bestTarget.getZ(), 12, 0.3, 0.3, 0.3, 0.02);
                 serverLevel.playSound(null, bestTarget.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.55f);
-                player.sendOverlayMessage(Component.translatable("message.chronofield.entity_stasis", bestTarget.getName(), ticks / 20.0f));
+                player.displayClientMessage(Component.translatable("message.chronofield.entity_stasis", bestTarget.getName(), ticks / 20.0f), true);
                 if (!player.isCreative()) {
-                    player.getCooldowns().addCooldown(stack, 40);
+                    player.getCooldowns().addCooldown(stack.getItem(), 40);
                 }
-                return InteractionResult.CONSUME;
+                return InteractionResultHolder.consume(chronofield$handStack);
             }
         }
 
-        return InteractionResult.PASS;
+        return InteractionResultHolder.pass(chronofield$handStack);
     }
 
     private static boolean canRedirectProjectile(Player player, Projectile proj) {
@@ -441,20 +445,20 @@ public class PhaseCaliperItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay, Consumer<Component> tooltipAdder, TooltipFlag flag) {
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.phase_caliper.desc1").withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.phase_caliper.desc2").withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.phase_caliper.desc1").withStyle(ChatFormatting.AQUA));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.phase_caliper.desc2").withStyle(ChatFormatting.GRAY));
         BlockPos p1 = getPos1(stack);
         BlockPos p2 = getPos2(stack);
         if (p1 != null) {
-            tooltipAdder.accept(Component.literal("Pos1: " + p1.toShortString()).withStyle(ChatFormatting.YELLOW));
+            tooltipAdder.add(Component.literal("Pos1: " + p1.toShortString()).withStyle(ChatFormatting.YELLOW));
         }
         if (p2 != null) {
-            tooltipAdder.accept(Component.literal("Pos2: " + p2.toShortString()).withStyle(ChatFormatting.YELLOW));
+            tooltipAdder.add(Component.literal("Pos2: " + p2.toShortString()).withStyle(ChatFormatting.YELLOW));
         }
         String link = getLinkSourceField(stack);
         if (link != null) {
-            tooltipAdder.accept(Component.literal("Link Source: " + link).withStyle(ChatFormatting.LIGHT_PURPLE));
+            tooltipAdder.add(Component.literal("Link Source: " + link).withStyle(ChatFormatting.LIGHT_PURPLE));
         }
     }
 }

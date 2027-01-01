@@ -43,7 +43,7 @@ public final class BlockActionCapture {
         long sequence = PocketWatchRewinder.nextSequence(player);
         if (sequence < 0 && !ChronoGates.isRunning(player.getUUID())) return;
         actor = player;
-        current = new BlockAction(player.level(), sequence, refund);
+        current = new BlockAction(player.serverLevel(), sequence, refund);
     }
 
     public static void end() {

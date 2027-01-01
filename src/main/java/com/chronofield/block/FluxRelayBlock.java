@@ -27,7 +27,16 @@ import java.util.List;
  * Flux Relay block: wirelessly bridges Temporal Flux between loaded Temporal Capacitors
  * and Chrono Anchors across up to 3 relay hops with particle beams.
  */
+import com.mojang.serialization.MapCodec;
+
 public class FluxRelayBlock extends BaseEntityBlock {
+    public static final MapCodec<FluxRelayBlock> CODEC = simpleCodec(FluxRelayBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
     public FluxRelayBlock(Properties properties) {
@@ -61,8 +70,8 @@ public class FluxRelayBlock extends BaseEntityBlock {
             List<TemporalCapacitorBlockEntity> caps = new ArrayList<>();
             int capCount = FluxRelayBlockEntity.countNearbyNetworkCapacitors(serverLevel, pos, caps);
             int relayCount = FluxRelayBlockEntity.countNearbyRelays(serverLevel, pos);
-            sp.sendOverlayMessage(Component.translatable(
-                    "message.chronofield.relay_status", range, capCount, relayCount));
+            sp.displayClientMessage(Component.translatable(
+                    "message.chronofield.relay_status", range, capCount, relayCount), true);
         }
         return InteractionResult.CONSUME;
     }

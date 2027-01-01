@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +40,16 @@ import java.util.Locale;
 import java.util.Set;
 
 /** A block that is solid only at a chosen flow of time; otherwise everything passes through it. */
+import com.mojang.serialization.MapCodec;
+
 public class PhaseBlock extends BaseEntityBlock {
+    public static final MapCodec<PhaseBlock> CODEC = simpleCodec(PhaseBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public enum Phase implements StringRepresentable {
         STASIS, SLOW, NORMAL, FAST, REWIND;
 
@@ -107,12 +117,12 @@ public class PhaseBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected VoxelShape getOcclusionShape(BlockState state) {
+    protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
         return state.getValue(SOLID) ? Shapes.block() : Shapes.empty();
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state) {
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         return !state.getValue(SOLID);
     }
 
@@ -133,9 +143,11 @@ public class PhaseBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                          InteractionHand hand, BlockHitResult hit) {
-        return stack.getItem() instanceof BlockItem ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand hand, BlockHitResult hit) {
+        return stack.getItem() instanceof BlockItem
+                ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION
+                : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -152,9 +164,9 @@ public class PhaseBlock extends BaseEntityBlock {
                         serverLevel.getBlockState(member).setValue(PHASE, phase).setValue(INVERTED, inverted),
                         Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            player.sendOverlayMessage(Component.translatable(
+            player.displayClientMessage(Component.translatable(
                     inverted ? "message.chronofield.phase_block_inverted" : "message.chronofield.phase_block",
-                    Component.translatable("message.chronofield.phase." + phase.getSerializedName())));
+                    Component.translatable("message.chronofield.phase." + phase.getSerializedName())), true);
         }
         return InteractionResult.SUCCESS;
     }

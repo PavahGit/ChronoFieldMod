@@ -21,7 +21,16 @@ import org.jetbrains.annotations.Nullable;
  * Intentionally NOT in immune_blocks so its lifetime scales naturally with local time fields:
  * 2.0s at 1.0x, 8.0s at 0.25x Dilation, and indefinite while held inside Stasis (0.0x).
  */
+import com.mojang.serialization.MapCodec;
+
 public class EchoPlatformBlock extends BaseEntityBlock {
+    public static final MapCodec<EchoPlatformBlock> CODEC = simpleCodec(EchoPlatformBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final IntegerProperty STAGE = IntegerProperty.create("stage", 0, 3);
     private static final VoxelShape SHAPE = Block.box(0.0, 10.0, 0.0, 16.0, 16.0, 16.0);
 

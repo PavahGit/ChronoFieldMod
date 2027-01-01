@@ -1,35 +1,26 @@
 package com.chronofield.core;
 
 import com.chronofield.ChronoFieldMod;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * World persistence for all ChronoFields in a ServerLevel using Minecraft 26.4 SavedDataType + Codec.
+ * World persistence for all ChronoFields in a ServerLevel using Minecraft 1.21.1 SavedData.Factory.
  */
 public class ChronoFieldSavedData extends SavedData {
-    private static final Identifier DATA_ID = Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "chronofields");
+    private static final String DATA_NAME = "chronofields";
 
-    public static final Codec<ChronoFieldSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.LONG.optionalFieldOf("next_order", 1L).forGetter(d -> d.nextOrder),
-            CompoundTag.CODEC.listOf().optionalFieldOf("fields", List.of()).forGetter(ChronoFieldSavedData::encodeFields)
-    ).apply(instance, ChronoFieldSavedData::fromCodec));
-
-    public static final SavedDataType<ChronoFieldSavedData> TYPE = new SavedDataType<>(
-            DATA_ID,
+    public static final SavedData.Factory<ChronoFieldSavedData> FACTORY = new SavedData.Factory<>(
             ChronoFieldSavedData::new,
-            CODEC,
+            ChronoFieldSavedData::load,
             DataFixTypes.LEVEL
     );
 
@@ -38,12 +29,13 @@ public class ChronoFieldSavedData extends SavedData {
 
     public ChronoFieldSavedData() {}
 
-    private static ChronoFieldSavedData fromCodec(long nextOrder, List<CompoundTag> fieldTags) {
+    public static ChronoFieldSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         ChronoFieldSavedData data = new ChronoFieldSavedData();
-        data.nextOrder = Math.max(1L, nextOrder);
-        for (CompoundTag tag : fieldTags) {
+        data.nextOrder = tag.contains("next_order") ? Math.max(1L, tag.getLong("next_order")) : 1L;
+        ListTag fieldTags = tag.getList("fields", Tag.TAG_COMPOUND);
+        for (int i = 0; i < fieldTags.size(); i++) {
             try {
-                ChronoField field = ChronoField.loadFromTag(tag);
+                ChronoField field = ChronoField.loadFromTag(fieldTags.getCompound(i));
                 data.fields.put(field.getId(), field);
             } catch (Exception e) {
                 ChronoFieldMod.LOGGER.warn("Skipping malformed ChronoField entry during world load", e);
@@ -52,13 +44,16 @@ public class ChronoFieldSavedData extends SavedData {
         return data;
     }
 
-    private List<CompoundTag> encodeFields() {
-        List<CompoundTag> list = new ArrayList<>(fields.size());
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putLong("next_order", nextOrder);
+        ListTag list = new ListTag();
         for (ChronoField field : fields.values()) {
             if (field.isTemporary()) continue;
             list.add(field.saveToTag());
         }
-        return list;
+        tag.put("fields", list);
+        return tag;
     }
 
     public long allocateOrder() {
@@ -76,6 +71,6 @@ public class ChronoFieldSavedData extends SavedData {
     }
 
     public static ChronoFieldSavedData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        return level.getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
     }
 }

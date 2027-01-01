@@ -30,9 +30,9 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.SpectralArrow;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -180,8 +180,8 @@ public final class EchoVials {
         if (custom == null) return null;
         CompoundTag root = custom.copyTag();
         if (!root.contains(DATA_KEY)) return null;
-        CompoundTag vialTag = root.getCompoundOrEmpty(DATA_KEY);
-        String raw = vialTag.getStringOr("VialId", "");
+        CompoundTag vialTag = com.chronofield.core.NbtCompat.getCompound(root, DATA_KEY);
+        String raw = com.chronofield.core.NbtCompat.getString(vialTag, "VialId", "");
         if (raw.isEmpty()) return null;
         try {
             return UUID.fromString(raw);
@@ -195,7 +195,7 @@ public final class EchoVials {
         if (existing != null) return existing;
         UUID created = UUID.randomUUID();
         CustomData.update(DataComponents.CUSTOM_DATA, stack, root -> {
-            CompoundTag vialTag = root.getCompoundOrEmpty(DATA_KEY).copy();
+            CompoundTag vialTag = com.chronofield.core.NbtCompat.getCompound(root, DATA_KEY).copy();
             vialTag.putString("VialId", created.toString());
             root.put(DATA_KEY, vialTag);
         });
@@ -207,7 +207,7 @@ public final class EchoVials {
         if (custom == null) return 0;
         CompoundTag root = custom.copyTag();
         if (!root.contains(DATA_KEY)) return 0;
-        return Math.min(MAX_SLOTS_PER_VIAL, root.getCompoundOrEmpty(DATA_KEY).getListOrEmpty("Tracks").size());
+        return Math.min(MAX_SLOTS_PER_VIAL, com.chronofield.core.NbtCompat.getList(com.chronofield.core.NbtCompat.getCompound(root, DATA_KEY), "Tracks").size());
     }
 
     public static List<RecordedTrack> readTracks(ItemStack stack) {
@@ -215,27 +215,27 @@ public final class EchoVials {
         if (custom == null) return List.of();
         CompoundTag root = custom.copyTag();
         if (!root.contains(DATA_KEY)) return List.of();
-        ListTag list = root.getCompoundOrEmpty(DATA_KEY).getListOrEmpty("Tracks");
+        ListTag list = com.chronofield.core.NbtCompat.getList(com.chronofield.core.NbtCompat.getCompound(root, DATA_KEY), "Tracks");
         int count = Math.min(MAX_SLOTS_PER_VIAL, list.size());
         List<RecordedTrack> result = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            CompoundTag t = list.getCompoundOrEmpty(i);
-            BlockPos origin = BlockPos.of(t.getLongOr("Origin", 0L));
-            List<EchoFrame> frames = WorkerRecordingCodec.decodeFrames(t.getLongArray("Frames").orElse(new long[0]));
+            CompoundTag t = com.chronofield.core.NbtCompat.getCompoundAt(list, i);
+            BlockPos origin = BlockPos.of(com.chronofield.core.NbtCompat.getLong(t, "Origin", 0L));
+            List<EchoFrame> frames = WorkerRecordingCodec.decodeFrames(t.getLongArray("Frames"));
             frames.removeIf(java.util.Objects::isNull);
             if (frames.size() > MAX_RECORD_TICKS) {
                 frames = new ArrayList<>(frames.subList(0, MAX_RECORD_TICKS));
             }
-            WorkerRecordingCodec.applyHeldItems(frames, t.getListOrEmpty("HeldItems"));
-            int duration = Math.clamp(t.getIntOr("Duration", frames.size()), 1, MAX_RECORD_TICKS);
+            WorkerRecordingCodec.applyHeldItems(frames, com.chronofield.core.NbtCompat.getList(t, "HeldItems"));
+            int duration = Math.clamp(com.chronofield.core.NbtCompat.getInt(t, "Duration", frames.size()), 1, MAX_RECORD_TICKS);
             if (frames.isEmpty()) continue;
 
             Map<Integer, List<WorkerAction>> actions = new HashMap<>();
-            ListTag actionList = t.getListOrEmpty("Actions");
+            ListTag actionList = com.chronofield.core.NbtCompat.getList(t, "Actions");
             int loaded = 0;
             for (int a = 0; a < actionList.size() && loaded < MAX_ACTIONS_PER_TRACK; a++) {
-                CompoundTag aTag = actionList.getCompoundOrEmpty(a);
-                int tick = aTag.getIntOr("Tick", -1);
+                CompoundTag aTag = com.chronofield.core.NbtCompat.getCompoundAt(actionList, a);
+                int tick = com.chronofield.core.NbtCompat.getInt(aTag, "Tick", -1);
                 if (tick < 0 || tick >= duration) continue;
                 actions.computeIfAbsent(tick, k -> new ArrayList<>(1))
                         .add(WorkerRecordingCodec.decodeAction(aTag));
@@ -264,9 +264,9 @@ public final class EchoVials {
 
         final boolean[] added = {false};
         CustomData.update(DataComponents.CUSTOM_DATA, stack, root -> {
-            CompoundTag vialTag = root.getCompoundOrEmpty(DATA_KEY).copy();
+            CompoundTag vialTag = com.chronofield.core.NbtCompat.getCompound(root, DATA_KEY).copy();
             vialTag.putString("VialId", session.vialId.toString());
-            ListTag tracks = vialTag.getListOrEmpty("Tracks").copy();
+            ListTag tracks = com.chronofield.core.NbtCompat.getList(vialTag, "Tracks").copy();
             if (tracks.size() < MAX_SLOTS_PER_VIAL) {
                 tracks.add(encoded);
                 vialTag.put("Tracks", tracks);
@@ -280,7 +280,7 @@ public final class EchoVials {
     public static void clearTracks(ItemStack stack) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, root -> {
             if (!root.contains(DATA_KEY)) return;
-            CompoundTag vialTag = root.getCompoundOrEmpty(DATA_KEY).copy();
+            CompoundTag vialTag = com.chronofield.core.NbtCompat.getCompound(root, DATA_KEY).copy();
             vialTag.remove("Tracks");
             root.put(DATA_KEY, vialTag);
         });
@@ -298,17 +298,17 @@ public final class EchoVials {
         int trackCount = getTrackCount(stack);
         if (trackCount >= MAX_SLOTS_PER_VIAL) {
             UUID vialId = getOrCreateVialId(stack);
-            long now = player.level().getGameTime();
+            long now = player.serverLevel().getGameTime();
             ClearConfirm confirm = CLEAR_CONFIRM_UNTIL.get(playerId);
             if (confirm != null && confirm.vialId().equals(vialId) && now <= confirm.expiresAtTick()) {
                 CLEAR_CONFIRM_UNTIL.remove(playerId);
                 clearTracks(stack);
-                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 0.6f);
-                player.sendOverlayMessage(Component.translatable("message.chronofield.vial_cleared"));
+                player.displayClientMessage(Component.translatable("message.chronofield.vial_cleared"), true);
             } else {
                 CLEAR_CONFIRM_UNTIL.put(playerId, new ClearConfirm(vialId, now + 40L));
-                player.sendOverlayMessage(Component.translatable("message.chronofield.vial_full_confirm"));
+                player.displayClientMessage(Component.translatable("message.chronofield.vial_full_confirm"), true);
             }
             return;
         }
@@ -320,11 +320,11 @@ public final class EchoVials {
         if (RECORDINGS.containsKey(playerId)) return false;
         if (getTrackCount(stack) >= MAX_SLOTS_PER_VIAL) return false;
         UUID vialId = getOrCreateVialId(stack);
-        RECORDINGS.put(playerId, new RecordingSession(player.level().dimension(), vialId, player.blockPosition()));
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+        RECORDINGS.put(playerId, new RecordingSession(player.serverLevel().dimension(), vialId, player.blockPosition()));
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 1.35f);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.vial_rec_start",
-                getTrackCount(stack) + 1, MAX_SLOTS_PER_VIAL, MAX_RECORD_TICKS / 20));
+        player.displayClientMessage(Component.translatable("message.chronofield.vial_rec_start",
+                getTrackCount(stack) + 1, MAX_SLOTS_PER_VIAL, MAX_RECORD_TICKS / 20), true);
         return true;
     }
 
@@ -333,17 +333,17 @@ public final class EchoVials {
         if (session == null) return false;
         ItemStack vial = findVialInInventory(player, session.vialId);
         if (vial.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.vial_lost"));
+            player.displayClientMessage(Component.translatable("message.chronofield.vial_lost"), true);
             return false;
         }
         if (!appendTrackToStack(vial, session)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.vial_full"));
+            player.displayClientMessage(Component.translatable("message.chronofield.vial_full"), true);
             return false;
         }
         int total = getTrackCount(vial);
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.5f);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.vial_rec_saved", total, MAX_SLOTS_PER_VIAL));
+        player.displayClientMessage(Component.translatable("message.chronofield.vial_rec_saved", total, MAX_SLOTS_PER_VIAL), true);
         return true;
     }
 
@@ -351,22 +351,22 @@ public final class EchoVials {
         if (player.isSpectator() || !player.isAlive()) return false;
         UUID playerId = player.getUUID();
         if (RECORDINGS.containsKey(playerId)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.vial_busy"));
+            player.displayClientMessage(Component.translatable("message.chronofield.vial_busy"), true);
             return false;
         }
         List<RecordedTrack> tracks = readTracks(stack);
         if (tracks.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.vial_empty"));
+            player.displayClientMessage(Component.translatable("message.chronofield.vial_empty"), true);
             return false;
         }
         UUID vialId = getOrCreateVialId(stack);
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(level);
         if (mgr != null && !player.isCreative()) {
             var resolved = mgr.resolveAt(player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(), player);
             if (resolved.primaryField() != null && !resolved.primaryField().isPlayerExempt(player)
                     && resolved.effectiveScale() <= 0.0) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.vial_busy"));
+                player.displayClientMessage(Component.translatable("message.chronofield.vial_busy"), true);
                 return false;
             }
         }
@@ -379,7 +379,7 @@ public final class EchoVials {
                 Long readyAt = perVial.get(vialId);
                 if (readyAt != null && now < readyAt) {
                     String secs = String.format(Locale.ROOT, "%.1f", (readyAt - now) / 20.0);
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.vial_cooldown", secs));
+                    player.displayClientMessage(Component.translatable("message.chronofield.vial_cooldown", secs), true);
                     return false;
                 }
             }
@@ -393,9 +393,9 @@ public final class EchoVials {
         int requestedCount = tracks.size();
         if (!canStartPlayback(runningSlotCounts, requestedCount)) {
             if (running.size() + requestedCount > MAX_ACTIVE_CLONES_PER_PLAYER) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.vial_max_clones", MAX_ACTIVE_CLONES_PER_PLAYER));
+                player.displayClientMessage(Component.translatable("message.chronofield.vial_max_clones", MAX_ACTIVE_CLONES_PER_PLAYER), true);
             } else {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.vial_busy"));
+                player.displayClientMessage(Component.translatable("message.chronofield.vial_busy"), true);
             }
             return false;
         }
@@ -425,7 +425,7 @@ public final class EchoVials {
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.25f);
         level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(),
                 12, 0.3, 0.5, 0.3, 0.04);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.vial_playing", spawned));
+        player.displayClientMessage(Component.translatable("message.chronofield.vial_playing", spawned), true);
         return true;
     }
 
@@ -458,7 +458,7 @@ public final class EchoVials {
     public static void recordAction(@Nullable ServerPlayer player, WorkerAction action) {
         if (player == null || executingCloneAction || RECORDINGS.isEmpty()) return;
         RecordingSession session = RECORDINGS.get(player.getUUID());
-        if (session == null || session.dimension != player.level().dimension()) return;
+        if (session == null || session.dimension != player.serverLevel().dimension()) return;
         if (session.actionCount >= MAX_ACTIONS_PER_TRACK) return;
         session.actions.computeIfAbsent(session.cursorTick, k -> new ArrayList<>(1)).add(action);
         session.actionCount++;
@@ -467,7 +467,7 @@ public final class EchoVials {
     public static void recordInteraction(@Nullable ServerPlayer player, BlockPos pos) {
         if (player == null || executingCloneAction || RECORDINGS.isEmpty()) return;
         RecordingSession session = RECORDINGS.get(player.getUUID());
-        if (session == null || session.dimension != player.level().dimension()) return;
+        if (session == null || session.dimension != player.serverLevel().dimension()) return;
         session.pendingInteraction = pos.immutable();
     }
 
@@ -484,7 +484,7 @@ public final class EchoVials {
                 RecordingSession session = entry.getValue();
                 ServerPlayer player = server.getPlayerList().getPlayer(playerId);
                 if (player == null || !player.isAlive() || player.isSpectator()
-                        || player.level().dimension() != session.dimension) {
+                        || player.serverLevel().dimension() != session.dimension) {
                     if (completed == null) completed = new ArrayList<>(2);
                     completed.add(playerId);
                     continue;
@@ -494,7 +494,7 @@ public final class EchoVials {
                         player.getYRot(), player.getXRot(),
                         player.isShiftKeyDown(),
                         player.isSprinting(),
-                        player.isSwinging(),
+                        player.swinging,
                         session.pendingInteraction,
                         player.getMainHandItem().getItem()
                 ));
@@ -530,7 +530,7 @@ public final class EchoVials {
                     mapIt.remove();
                     continue;
                 }
-                ServerLevel level = owner.level();
+                ServerLevel level = owner.serverLevel();
                 Iterator<ActiveClone> cloneIt = clones.iterator();
                 while (cloneIt.hasNext()) {
                     ActiveClone clone = cloneIt.next();
@@ -721,7 +721,7 @@ public final class EchoVials {
         }
 
         float dmg = Math.min(MAX_ATTACK_DAMAGE, action.damage());
-        if (!target.hurtServer(level, level.damageSources().playerAttack(owner), dmg)) return;
+        if (!target.hurt(level.damageSources().playerAttack(owner), dmg)) return;
         if (!owner.isCreative() && weapon.isDamageableItem()) {
             weapon.hurtAndBreak(1, level, owner, broken -> {});
             owner.containerMenu.sendAllDataToRemote();
@@ -833,11 +833,11 @@ public final class EchoVials {
             tool.hurtAndBreak(1, level, owner, broken -> {});
             owner.containerMenu.sendAllDataToRemote();
         }
-        SoundEvent sound = SoundEvents.HOE_TILL.value();
+        SoundEvent sound = SoundEvents.HOE_TILL;
         if (action.item().builtInRegistryHolder().is(ItemTags.SHOVELS)) {
-            sound = SoundEvents.SHOVEL_FLATTEN.value();
+            sound = SoundEvents.SHOVEL_FLATTEN;
         } else if (action.item().builtInRegistryHolder().is(ItemTags.AXES)) {
-            sound = SoundEvents.AXE_STRIP.value();
+            sound = SoundEvents.AXE_STRIP;
         }
         level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0f, 1.0f);
         ChronoFieldManager.get(level).forgetHistoryAt(pos);

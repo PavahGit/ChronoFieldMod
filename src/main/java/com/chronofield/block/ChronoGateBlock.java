@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -37,7 +36,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /** One end of a timed track: a flat foot with two posts under an invisible trigger plane. */
+import com.mojang.serialization.MapCodec;
+
 public class ChronoGateBlock extends BaseEntityBlock {
+    public static final MapCodec<ChronoGateBlock> CODEC = simpleCodec(ChronoGateBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public enum Role implements StringRepresentable {
         UNPAIRED, START, FINISH;
 
@@ -131,7 +139,7 @@ public class ChronoGateBlock extends BaseEntityBlock {
 
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                                   @Nullable Orientation orientation, boolean movedByPiston) {
+                                   BlockPos neighborPos, boolean movedByPiston) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         boolean signal = level.hasNeighborSignal(pos);
         if (signal == state.getValue(POWERED)) return;
@@ -140,12 +148,20 @@ public class ChronoGateBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ChronoGateBlockEntity gate) {
+            gate.onRemoved();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
     protected boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof ChronoGateBlockEntity gate ? gate.comparatorSignal() : 0;
     }
 }

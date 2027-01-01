@@ -12,10 +12,12 @@ import com.chronofield.core.TimeMode;
 import com.chronofield.item.PhaseCaliperItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -65,23 +67,24 @@ public final class ChronoFieldWorldRenderer {
 
     private ChronoFieldWorldRenderer() {}
 
-    private static void renderEraOutlines(Vec3 camPos, SubmitNodeCollector collector) {
+    private static void renderEraOutlines(Vec3 camPos, MultiBufferSource buffers) {
         if (ERA_SHIFTERS.isEmpty()) return;
         ERA_SHIFTERS.removeIf(shifter -> shifter.isRemoved() || shifter.getLevel() != Minecraft.getInstance().level);
         PoseStack poseStack = null;
+        VertexConsumer consumer = null;
         for (EraShifterBlockEntity shifter : ERA_SHIFTERS) {
             if (!shifter.outline()) continue;
             if (poseStack == null) {
                 poseStack = new PoseStack();
                 poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+                consumer = buffers.getBuffer(RenderType.lines());
             }
             EraRegion region = shifter.region();
             BlockPos center = shifter.getBlockPos();
             AABB box = new AABB(center.getX() - region.radius(), center.getY() + region.offset(),
                     center.getZ() - region.radius(), center.getX() + region.radius() + 1.0,
                     center.getY() + region.offset() + region.height(), center.getZ() + region.radius() + 1.0);
-            collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, consumer) ->
-                    drawBoxEdges(pose, consumer, box, 196, 160, 255, 220, 2.5f));
+            drawBoxEdges(poseStack.last(), consumer, box, 196, 160, 255, 220, 2.5f);
         }
     }
 
@@ -95,13 +98,12 @@ public final class ChronoFieldWorldRenderer {
         return field.box;
     }
 
-    public static void submitFieldVisuals(LevelRenderState renderState, SubmitNodeCollector collector) {
+    public static void renderFieldVisuals(Camera camera, Frustum frustum, ClientLevel level, float partialTicks, MultiBufferSource buffers) {
         ClientFieldCache.ClientField[] fields = ClientFieldCache.getFieldArray();
-        Vec3 camPos = renderState.cameraRenderState.pos;
-        float timeSeconds = (renderState.gameTime + renderState.worldPartialTicks) / 20.0f;
+        Vec3 camPos = camera.getPosition();
+        float timeSeconds = ((level != null ? level.getGameTime() : 0L) + partialTicks) / 20.0f;
 
         if (fields.length > 0) {
-            var frustum = renderState.cameraRenderState.cullFrustum;
             boolean anyShell = false;
             boolean anyEdge = false;
             for (int i = 0; i < fields.length; i++) {
@@ -117,56 +119,55 @@ public final class ChronoFieldWorldRenderer {
             if (anyShell || anyEdge) {
                 PoseStack poseStack = new PoseStack();
                 poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+                PoseStack.Pose pose = poseStack.last();
 
                 // 1. Translucent refractive boundary shells (with frustum culling & visibility setting)
                 if (anyShell) {
-                    collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, consumer) -> {
-                        for (int i = 0; i < fields.length; i++) {
-                            ClientFieldCache.ClientField field = fields[i];
-                            if (!field.active || field.visibility != FieldVisibility.FULL) continue;
-                            AABB cullBox = cullBoxFor(field);
-                            if (frustum != null && !frustum.isVisible(cullBox)) continue;
-                            int rgba = getFieldShellColor(field, timeSeconds);
-                            if (field.shape == FieldShape.SPHERE) {
-                                double renderRadius = field.computeRenderRadius(renderState.worldPartialTicks);
-                                renderSphereShell(pose, consumer, field.center, renderRadius, rgba, timeSeconds, field);
-                            } else {
-                                renderBoxShell(pose, consumer, field.box, rgba);
-                            }
+                    VertexConsumer consumer = buffers.getBuffer(RenderType.debugQuads());
+                    for (int i = 0; i < fields.length; i++) {
+                        ClientFieldCache.ClientField field = fields[i];
+                        if (!field.active || field.visibility != FieldVisibility.FULL) continue;
+                        AABB cullBox = cullBoxFor(field);
+                        if (frustum != null && !frustum.isVisible(cullBox)) continue;
+                        int rgba = getFieldShellColor(field, timeSeconds);
+                        if (field.shape == FieldShape.SPHERE) {
+                            double renderRadius = field.computeRenderRadius(partialTicks);
+                            renderSphereShell(pose, consumer, field.center, renderRadius, rgba, timeSeconds, field);
+                        } else {
+                            renderBoxShell(pose, consumer, field.box, rgba);
                         }
-                    });
+                    }
                 }
 
                 // 2. Animated prismatic boundary rings & edge wireframes (with frustum culling & visibility setting)
                 if (anyEdge) {
-                    collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, consumer) -> {
-                        for (int i = 0; i < fields.length; i++) {
-                            ClientFieldCache.ClientField field = fields[i];
-                            if (!field.active || field.visibility == FieldVisibility.HIDDEN) continue;
-                            AABB cullBox = cullBoxFor(field);
-                            if (frustum != null && !frustum.isVisible(cullBox)) continue;
-                            int rgba = getFieldEdgeColor(field, timeSeconds);
-                            if (field.shape == FieldShape.SPHERE) {
-                                double renderRadius = field.computeRenderRadius(renderState.worldPartialTicks);
-                                renderSphereRings(pose, consumer, field.center, renderRadius, rgba, timeSeconds, field);
-                            } else {
-                                renderBoxWireframe(pose, consumer, field.box, rgba, timeSeconds, field);
-                            }
+                    VertexConsumer consumer = buffers.getBuffer(RenderType.lines());
+                    for (int i = 0; i < fields.length; i++) {
+                        ClientFieldCache.ClientField field = fields[i];
+                        if (!field.active || field.visibility == FieldVisibility.HIDDEN) continue;
+                        AABB cullBox = cullBoxFor(field);
+                        if (frustum != null && !frustum.isVisible(cullBox)) continue;
+                        int rgba = getFieldEdgeColor(field, timeSeconds);
+                        if (field.shape == FieldShape.SPHERE) {
+                            double renderRadius = field.computeRenderRadius(partialTicks);
+                            renderSphereRings(pose, consumer, field.center, renderRadius, rgba, timeSeconds, field);
+                        } else {
+                            renderBoxWireframe(pose, consumer, field.box, rgba, timeSeconds, field);
                         }
-                    });
+                    }
                 }
             }
         }
 
-        renderEraOutlines(camPos, collector);
+        renderEraOutlines(camPos, buffers);
 
         // 3. Render Phase Caliper Pos1/Pos2 selection preview, Chain beams, and Foresight Lens overlays
-        renderCaliperOverlays(camPos, fields, collector);
-        ForesightRenderer.render(camPos, renderState.worldPartialTicks, collector);
+        renderCaliperOverlays(camPos, fields, buffers);
+        ForesightRenderer.render(camPos, partialTicks, buffers);
     }
 
     private static void renderCaliperOverlays(
-            Vec3 camPos, ClientFieldCache.ClientField[] fields, SubmitNodeCollector collector
+            Vec3 camPos, ClientFieldCache.ClientField[] fields, MultiBufferSource buffers
     ) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
@@ -180,6 +181,7 @@ public final class ChronoFieldWorldRenderer {
 
         PoseStack poseStack = new PoseStack();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+        PoseStack.Pose pose = poseStack.last();
 
         // 3A. Draw glowing link lines between synchronized Chain Anchors (only while holding Phase Caliper)
         boolean hasLinks = false;
@@ -190,18 +192,17 @@ public final class ChronoFieldWorldRenderer {
             }
         }
         if (hasLinks) {
-            collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, consumer) -> {
-                for (ClientFieldCache.ClientField follower : fields) {
-                    if (follower.linkedFieldId.isEmpty()) continue;
-                    ClientFieldCache.ClientField master = ClientFieldCache.getField(follower.linkedFieldId);
-                    if (master != null) {
-                        emitLine(pose, consumer,
-                                master.center.x, master.center.y, master.center.z,
-                                follower.center.x, follower.center.y, follower.center.z,
-                                195, 130, 255, 220, 2.5f);
-                    }
+            VertexConsumer consumer = buffers.getBuffer(RenderType.lines());
+            for (ClientFieldCache.ClientField follower : fields) {
+                if (follower.linkedFieldId.isEmpty()) continue;
+                ClientFieldCache.ClientField master = ClientFieldCache.getField(follower.linkedFieldId);
+                if (master != null) {
+                    emitLine(pose, consumer,
+                            master.center.x, master.center.y, master.center.z,
+                            follower.center.x, follower.center.y, follower.center.z,
+                            195, 130, 255, 220, 2.5f);
                 }
-            });
+            }
         }
 
         // 3B. Pos1/Pos2 box corner selection preview
@@ -220,9 +221,7 @@ public final class ChronoFieldWorldRenderer {
             box = new AABB(only);
         }
 
-        collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, consumer) ->
-                drawBoxEdges(pose, consumer, box, 255, 220, 64, 220, 2.5f)
-        );
+        drawBoxEdges(pose, buffers.getBuffer(RenderType.lines()), box, 255, 220, 64, 220, 2.5f);
     }
 
     private static int packRgba(int r, int g, int b, int a) {
@@ -496,11 +495,9 @@ public final class ChronoFieldWorldRenderer {
         float nx = dx / len, ny = dy / len, nz = dz / len;
         consumer.addVertex(pose, (float) ax, (float) ay, (float) az)
                 .setColor(r, g, bl, alpha)
-                .setNormal(pose, nx, ny, nz)
-                .setLineWidth(lineWidth);
+                .setNormal(pose, nx, ny, nz);
         consumer.addVertex(pose, (float) bx, (float) by, (float) bz)
                 .setColor(r, g, bl, alpha)
-                .setNormal(pose, nx, ny, nz)
-                .setLineWidth(lineWidth);
+                .setNormal(pose, nx, ny, nz);
     }
 }

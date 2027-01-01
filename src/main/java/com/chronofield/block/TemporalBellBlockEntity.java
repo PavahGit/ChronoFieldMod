@@ -13,13 +13,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -112,7 +112,7 @@ public class TemporalBellBlockEntity extends BlockEntity {
 
     public void cycleMode(Player player) {
         setModeIndex(modeIndex + 1);
-        player.sendOverlayMessage(Component.translatable("message.chronofield.bell_mode_set", modeLabel(modeIndex)));
+        player.displayClientMessage(Component.translatable("message.chronofield.bell_mode_set", modeLabel(modeIndex)), true);
     }
 
     public void onArrowHit(ServerLevel level, BlockPos pos, BlockState state, AbstractArrow arrow) {
@@ -163,8 +163,8 @@ public class TemporalBellBlockEntity extends BlockEntity {
         level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.2f);
         level.sendParticles(ParticleTypes.END_ROD, center.x, center.y + 0.5, center.z, 18, 0.4, 0.4, 0.4, 0.08);
         if (shooter != null) {
-            shooter.sendOverlayMessage(Component.translatable("message.chronofield.bell_activated",
-                    modeLabel(modeIndex), MAX_ACTIVE_TICKS / 20));
+            shooter.displayClientMessage(Component.translatable("message.chronofield.bell_activated",
+                    modeLabel(modeIndex), MAX_ACTIVE_TICKS / 20), true);
         }
     }
 
@@ -181,7 +181,7 @@ public class TemporalBellBlockEntity extends BlockEntity {
 
         level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 0.6f);
         if (closer != null) {
-            closer.sendOverlayMessage(Component.translatable("message.chronofield.bell_closed"));
+            closer.displayClientMessage(Component.translatable("message.chronofield.bell_closed"), true);
         }
     }
 
@@ -234,16 +234,16 @@ public class TemporalBellBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         if (owner != null) output.putString("Owner", owner.toString());
         output.putInt("ModeIndex", modeIndex);
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        String rawOwner = input.getStringOr("Owner", "");
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        String rawOwner = input.getString("Owner");
         if (!rawOwner.isEmpty()) {
             try {
                 this.owner = UUID.fromString(rawOwner);
@@ -251,6 +251,6 @@ public class TemporalBellBlockEntity extends BlockEntity {
                 this.owner = null;
             }
         }
-        this.modeIndex = Math.floorMod(input.getIntOr("ModeIndex", MODE_STASIS), 3);
+        this.modeIndex = Math.floorMod(input.contains("ModeIndex") ? input.getInt("ModeIndex") : MODE_STASIS, 3);
     }
 }

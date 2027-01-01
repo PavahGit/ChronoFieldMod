@@ -7,11 +7,21 @@
     "CRC"
   ],
   "key": {
-    "C": "minecraft:copper_ingot",
-    "Q": "minecraft:quartz",
-    "A": "minecraft:amethyst_shard",
-    "B": "minecraft:amethyst_block",
-    "R": "minecraft:redstone_block"
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "B": {
+      "item": "minecraft:amethyst_block"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
   },
   "result": {
     "id": "chronofield:temporal_capacitor",

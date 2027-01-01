@@ -323,7 +323,6 @@ public class V18FeaturesTest {
         assertEquals(4, EraRules.count(Blocks.SEA_PICKLE.defaultBlockState().setValue(BlockStateProperties.PICKLES, 4)));
         assertEquals(5, EraRules.count(Blocks.SNOW.defaultBlockState().setValue(BlockStateProperties.LAYERS, 5)));
         assertEquals(2, EraRules.count(Blocks.PINK_PETALS.defaultBlockState().setValue(BlockStateProperties.FLOWER_AMOUNT, 2)));
-        assertEquals(3, EraRules.count(Blocks.LEAF_LITTER.defaultBlockState().setValue(BlockStateProperties.SEGMENT_AMOUNT, 3)));
         assertEquals(2, EraRules.count(Blocks.GLOW_LICHEN.defaultBlockState()
                 .setValue(BlockStateProperties.NORTH, true).setValue(BlockStateProperties.DOWN, true)));
         BlockState door = Blocks.OAK_DOOR.defaultBlockState();
@@ -336,7 +335,7 @@ public class V18FeaturesTest {
 
     @Test
     void eraMovesOnlyWhatCannotCreateValue() {
-        for (var block : List.of(Blocks.AIR, Blocks.CAVE_AIR, Blocks.STONE, Blocks.OAK_DOOR, Blocks.BED.red(),
+        for (var block : List.of(Blocks.AIR, Blocks.CAVE_AIR, Blocks.STONE, Blocks.OAK_DOOR, Blocks.RED_BED,
                 Blocks.TORCH, Blocks.WALL_TORCH, Blocks.REDSTONE_WALL_TORCH, Blocks.REDSTONE_WIRE, Blocks.TRIPWIRE,
                 Blocks.OAK_STAIRS, Blocks.PISTON, Blocks.GLOW_LICHEN, Blocks.SAND)) {
             assertTrue(EraRules.isEligible(block.defaultBlockState()), () -> block + " should move");

@@ -11,7 +11,7 @@ import com.chronofield.feature.TimeDebts;
 import com.chronofield.network.FieldSyncPayload;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -125,7 +125,7 @@ class RiftBarometerAndForecastTest {
                 3, "IDLE", 0.0f, 0, 4,
                 ExemptionMode.LISTED_ONLY, false, false,
                 FieldVisibility.FULL, TargetFilterMode.ALL,
-                List.of(Identifier.withDefaultNamespace("zombie")),
+                List.of(ResourceLocation.withDefaultNamespace("zombie")),
                 "anchor_0_64_0", 2,
                 123456789L, 42, 8.0,
                 true, false, false,

@@ -14,7 +14,7 @@ import com.chronofield.network.UpdateAnchorPayload;
 import com.chronofield.registry.ModRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderGetter;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -23,12 +23,9 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -122,7 +119,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
                 }
             }
             if (!hasCapacitor) {
-                placer.sendOverlayMessage(Component.translatable("message.chronofield.anchor_needs_capacitor"));
+                placer.displayClientMessage(Component.translatable("message.chronofield.anchor_needs_capacitor"), true);
             }
         }
         setChanged();
@@ -200,21 +197,21 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
     /** Spawn protection, ownership, living Chronophage lock, and active Rift override. */
     public boolean mayConfigure(ServerPlayer player) {
         boolean allowed = player.level().mayInteract(player, worldPosition) && AnchorAccess.mayConfigure(
-                owner, player.getUUID(), player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER),
+                owner, player.getUUID(), player.hasPermissions(2),
                 ChronoFieldConfig.get().anchorOwnerOnly);
         if (!allowed) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.anchor_locked"));
+            player.displayClientMessage(Component.translatable("message.chronofield.anchor_locked"), true);
             return false;
         }
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (hasLivingBoundChronophage(level)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.anchor_locked_chronophage"));
+            player.displayClientMessage(Component.translatable("message.chronofield.anchor_locked_chronophage"), true);
             return false;
         }
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
         ChronoField field = manager != null ? manager.getField(fieldId) : null;
         if (field != null && field.isSuppressedByRift()) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.anchor_locked_rift"));
+            player.displayClientMessage(Component.translatable("message.chronofield.anchor_locked_rift"), true);
             return false;
         }
         return true;
@@ -245,11 +242,11 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
         double reach = cfg.maxSurvivalRadius;
         if (!player.isCreative() && !field.isCreativeMode()
                 && bounds.distanceToSqr(Vec3.atCenterOf(worldPosition)) > reach * reach) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.bounds_too_far"));
+            player.displayClientMessage(Component.translatable("message.chronofield.bounds_too_far"), true);
             return false;
         }
 
-        beforeBoundsChange(player.level(), field, FieldShape.BOX, bounds);
+        beforeBoundsChange(player.serverLevel(), field, FieldShape.BOX, bounds);
         field.setBoxBounds(bounds);
         ChronoFieldManager.get(level).reindexField(field);
         setChanged();
@@ -270,7 +267,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
 
     public void openScreenFor(ServerPlayer player) {
         if (!mayConfigure(player)) return;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         ChronoField field = getOrCreateField(level);
         if (field == null) return;
 
@@ -324,7 +321,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
 
     public void handleConfigUpdate(ServerPlayer player, UpdateAnchorPayload payload) {
         if (!mayConfigure(player)) return;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         ChronoFieldManager manager = ChronoFieldManager.get(level);
         ChronoField field = getOrCreateField(level);
         if (field == null) return;
@@ -355,8 +352,8 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
         field.setPriority(Math.clamp(payload.priority(), -5, 10));
         field.setVisibility(payload.visibility());
         field.setFilterMode(payload.filterMode());
-        List<net.minecraft.resources.Identifier> validFilters = new java.util.ArrayList<>(payload.filteredEntities().size());
-        for (net.minecraft.resources.Identifier id : payload.filteredEntities()) {
+        List<net.minecraft.resources.ResourceLocation> validFilters = new java.util.ArrayList<>(payload.filteredEntities().size());
+        for (net.minecraft.resources.ResourceLocation id : payload.filteredEntities()) {
             if (net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
                 validFilters.add(id);
             }
@@ -418,7 +415,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
             case TRIGGER_REWIND -> {
                 int recorded = field.getCausalityRecorder().recordedTickCount();
                 if (recorded <= 0) {
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.rewind_empty"));
+                    player.displayClientMessage(Component.translatable("message.chronofield.rewind_empty"), true);
                     break;
                 }
                 if (field.getMode() == TimeMode.LOOP) {
@@ -430,7 +427,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
                 field.startRewind(rewindTicks, speed);
                 int chainCount = manager.propagateChainRewind(field, rewindTicks, speed);
                 if (chainCount > 0) {
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.chain_rewind_triggered", chainCount + 1));
+                    player.displayClientMessage(Component.translatable("message.chronofield.chain_rewind_triggered", chainCount + 1), true);
                 }
             }
             case CLEAR_REWIND_HISTORY -> {
@@ -441,7 +438,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
                 field.cancelPendingAutoRewind();
                 field.getCausalityRecorder().clear();
                 manager.propagateChainClearHistory(field);
-                player.sendOverlayMessage(Component.translatable("message.chronofield.rewind_cleared"));
+                player.displayClientMessage(Component.translatable("message.chronofield.rewind_cleared"), true);
             }
             case LOOP_RECORD -> {
                 if (field.getMode() == TimeMode.REWIND) {
@@ -655,8 +652,8 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putString("FieldId", fieldId);
         output.putInt("RedstoneMode", redstoneMode);
         output.putBoolean("CreativeOwner", creativeOwner);
@@ -665,15 +662,15 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        String loadedId = input.getStringOr("FieldId", "");
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        String loadedId = input.getString("FieldId");
         this.fieldId = loadedId.isEmpty() ? defaultFieldId(worldPosition) : loadedId;
-        this.redstoneMode = input.getIntOr("RedstoneMode", REDSTONE_IGNORE);
-        this.creativeOwner = input.getBooleanOr("CreativeOwner", false);
-        this.structureStasis = input.getBooleanOr("StructureStasis", false);
+        this.redstoneMode = input.contains("RedstoneMode") ? input.getInt("RedstoneMode") : REDSTONE_IGNORE;
+        this.creativeOwner = input.getBoolean("CreativeOwner");
+        this.structureStasis = input.getBoolean("StructureStasis");
         try {
-            String stored = input.getStringOr("Owner", "");
+            String stored = input.getString("Owner");
             this.owner = stored.isEmpty() ? null : UUID.fromString(stored);
         } catch (IllegalArgumentException e) {
             this.owner = null;
@@ -684,7 +681,7 @@ public class ChronoAnchorBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutMetadata(registries);
         tag.remove("Owner");
         return tag;

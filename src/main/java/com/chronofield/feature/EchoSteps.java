@@ -58,7 +58,7 @@ public final class EchoSteps {
         }
         if (USED_IN_AIR.contains(player.getUUID())) return false;
         if (!ModEnchantments.has(player.getItemBySlot(EquipmentSlot.FEET), ModEnchantments.ECHO_STEP)) return false;
-        ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(player.level());
+        ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(player.serverLevel());
         if (mgr != null && mgr.resolveAt(player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(), player).effectiveScale() <= 0.0) {
             return false;
         }
@@ -68,7 +68,7 @@ public final class EchoSteps {
     /** Triggered from C2S EchoStepPayload when an enchanted player presses jump again in mid-air. */
     public static boolean tryTrigger(ServerPlayer player) {
         if (!canTrigger(player)) return false;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (!player.mayBuild() || !level.mayInteract(player, player.blockPosition())) return false;
 
         BlockPos target = computeTargetPos(player.getX(), player.getY(), player.getZ());
@@ -94,7 +94,7 @@ public final class EchoSteps {
         owned.addLast(target.immutable());
         USED_IN_AIR.add(id);
 
-        player.fallDistance = 0.0;
+        player.fallDistance = 0.0f;
         Vec3 vel = player.getDeltaMovement();
         double standY = target.getY() + 1.0;
         if (player.getY() < standY && level.noCollision(player, player.getBoundingBox().move(0.0, standY - player.getY(), 0.0))) {
@@ -105,8 +105,8 @@ public final class EchoSteps {
         } else {
             player.setDeltaMovement(vel.x, Math.max(DOUBLE_JUMP_VY, vel.y), vel.z);
         }
-        player.needsSync = true;
-        player.syncVelocity = true;
+        player.hasImpulse = true;
+        player.hurtMarked = true;
 
         level.sendParticles(ParticleTypes.END_ROD, target.getX() + 0.5, target.getY() + 1.05, target.getZ() + 0.5,
                 10, 0.35, 0.08, 0.35, 0.04);
@@ -116,7 +116,7 @@ public final class EchoSteps {
 
     /** True if at least one solid supporting block beneath the player's feet is NOT an Echo Platform. */
     private static boolean hasRealGroundSupport(ServerPlayer player) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         AABB bb = player.getBoundingBox();
         int y = (int) Math.floor(bb.minY - 0.1);
         int minX = (int) Math.floor(bb.minX + 1.0E-4);

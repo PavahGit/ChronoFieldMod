@@ -7,10 +7,18 @@
     "SSS"
   ],
   "key": {
-    "G": "minecraft:glass",
-    "Q": "minecraft:quartz",
-    "A": "minecraft:amethyst_shard",
-    "S": "minecraft:smooth_stone_slab"
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "S": {
+      "item": "minecraft:smooth_stone_slab"
+    }
   },
   "result": {
     "id": "chronofield:temporal_sensor",

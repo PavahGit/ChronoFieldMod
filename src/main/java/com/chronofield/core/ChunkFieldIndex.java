@@ -54,7 +54,7 @@ public final class ChunkFieldIndex {
         LongOpenHashSet chunks = new LongOpenHashSet();
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                long key = ChunkPos.pack(cx, cz);
+                long key = ChunkPos.asLong(cx, cz);
                 chunks.add(key);
                 chunkMap.computeIfAbsent(key, k -> new ArrayList<>(2)).add(field);
             }
@@ -94,7 +94,7 @@ public final class ChunkFieldIndex {
      * O(1) fast check whether a chunk has any ChronoField touching it.
      */
     public boolean hasFieldsInChunk(int chunkX, int chunkZ) {
-        return chunkMap.containsKey(ChunkPos.pack(chunkX, chunkZ));
+        return chunkMap.containsKey(ChunkPos.asLong(chunkX, chunkZ));
     }
 
     /**
@@ -102,17 +102,17 @@ public final class ChunkFieldIndex {
      */
     @Nullable
     public List<ChronoField> getFieldsInChunk(int chunkX, int chunkZ) {
-        return chunkMap.get(ChunkPos.pack(chunkX, chunkZ));
+        return chunkMap.get(ChunkPos.asLong(chunkX, chunkZ));
     }
 
     @Nullable
     public List<ChronoField> getFieldsAtChunkOf(BlockPos pos) {
-        return chunkMap.get(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
+        return chunkMap.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
     }
 
     @Nullable
     public List<ChronoField> getFieldsAtChunkOf(double x, double z) {
-        return chunkMap.get(ChunkPos.pack(Mth.floor(x) >> 4, Mth.floor(z) >> 4));
+        return chunkMap.get(ChunkPos.asLong(Mth.floor(x) >> 4, Mth.floor(z) >> 4));
     }
 
     /**

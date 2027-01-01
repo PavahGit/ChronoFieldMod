@@ -4,7 +4,7 @@ import com.chronofield.ChronoFieldMod;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * S2C visual/audio pulse emitted during Rewind playback so clients render reverse-implosion
@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 public record RewindEffectPayload(String fieldId, double x, double y, double z, int particleCount)
         implements CustomPacketPayload {
     public static final Type<RewindEffectPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "rewind_fx")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "rewind_fx")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RewindEffectPayload> STREAM_CODEC =

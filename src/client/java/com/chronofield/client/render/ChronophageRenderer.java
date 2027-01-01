@@ -2,32 +2,26 @@ package com.chronofield.client.render;
 
 import com.chronofield.entity.ChronophageEntity;
 import com.chronofield.registry.ModRegistry;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Renders the Chronophage at true 1:1 Enderman scale (~2.9 blocks tall) with an emissive
  * overlay layer for its glowing chest hourglass core and wrist shackle runes.
  */
-public class ChronophageRenderer extends MobRenderer<ChronophageEntity, ChronophageRenderer.ChronophageRenderState, ChronophageModel> {
-    private static final Identifier TEXTURE = ModRegistry.id("textures/entity/chronophage.png");
-    private static final Identifier EMISSIVE_TEXTURE = ModRegistry.id("textures/entity/chronophage_emissive.png");
-
-    public static class ChronophageRenderState extends LivingEntityRenderState {
-        public float swingAnim;
-        public boolean frozenInStasis;
-    }
+public class ChronophageRenderer extends MobRenderer<ChronophageEntity, ChronophageModel> {
+    private static final ResourceLocation TEXTURE = ModRegistry.id("textures/entity/chronophage.png");
+    private static final ResourceLocation EMISSIVE_TEXTURE = ModRegistry.id("textures/entity/chronophage_emissive.png");
 
     public ChronophageRenderer(EntityRendererProvider.Context context) {
         super(context, new ChronophageModel(context.bakeLayer(ChronophageModel.LAYER)), 0.65f);
         this.addLayer(new EyesLayer<>(this) {
-            private static final RenderType EMISSIVE = RenderTypes.eyes(EMISSIVE_TEXTURE);
+            private static final RenderType EMISSIVE = RenderType.eyes(EMISSIVE_TEXTURE);
 
             @Override
             public RenderType renderType() {
@@ -37,19 +31,14 @@ public class ChronophageRenderer extends MobRenderer<ChronophageEntity, Chronoph
     }
 
     @Override
-    public Identifier getTextureLocation(ChronophageRenderState state) {
+    public ResourceLocation getTextureLocation(ChronophageEntity entity) {
         return TEXTURE;
     }
 
     @Override
-    public ChronophageRenderState createRenderState() {
-        return new ChronophageRenderState();
-    }
-
-    @Override
-    public void extractRenderState(ChronophageEntity entity, ChronophageRenderState state, float partialTick) {
+    public void render(ChronophageEntity entity, float entityYaw, float partialTick,
+                       PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         if (entity.isFrozenInStasis()) {
-            super.extractRenderState(entity, state, 0.0f);
             if (!entity.clientHasCapturedFrozenPose) {
                 if (entity.clientHasRenderedUnfrozen) {
                     entity.clientFrozenAge = entity.clientLastAge;
@@ -70,28 +59,19 @@ public class ChronophageRenderer extends MobRenderer<ChronophageEntity, Chronoph
                 }
                 entity.clientHasCapturedFrozenPose = true;
             }
-            state.frozenInStasis = true;
-            state.ageInTicks = entity.clientFrozenAge;
-            state.walkAnimationPos = entity.clientFrozenWalkPos;
-            state.walkAnimationSpeed = entity.clientFrozenWalkSpeed;
-            state.swingAnim = entity.clientFrozenSwing;
-            state.bodyRot = entity.clientFrozenBodyRot;
-            state.yRot = Mth.wrapDegrees(entity.clientFrozenHeadRot - entity.clientFrozenBodyRot);
-            state.xRot = entity.clientFrozenXRot;
+            super.render(entity, entity.clientFrozenBodyRot, 0.0f, poseStack, buffer, packedLight);
             return;
         }
 
-        super.extractRenderState(entity, state, partialTick);
-        state.frozenInStasis = false;
-        state.swingAnim = entity.getSwingAnimation(partialTick);
         entity.clientHasRenderedUnfrozen = true;
         entity.clientHasCapturedFrozenPose = false;
-        entity.clientLastAge = state.ageInTicks;
-        entity.clientLastWalkPos = state.walkAnimationPos;
-        entity.clientLastWalkSpeed = state.walkAnimationSpeed;
-        entity.clientLastSwing = state.swingAnim;
-        entity.clientLastBodyRot = state.bodyRot;
-        entity.clientLastHeadRot = state.bodyRot + state.yRot;
-        entity.clientLastXRot = state.xRot;
+        entity.clientLastAge = entity.tickCount + partialTick;
+        entity.clientLastWalkPos = entity.walkAnimation.position(partialTick);
+        entity.clientLastWalkSpeed = entity.walkAnimation.speed(partialTick);
+        entity.clientLastSwing = entity.getAttackAnim(partialTick);
+        entity.clientLastBodyRot = entity.yBodyRot;
+        entity.clientLastHeadRot = entity.yHeadRot;
+        entity.clientLastXRot = entity.getXRot();
+        super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }
 }

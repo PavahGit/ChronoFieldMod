@@ -16,8 +16,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,7 +29,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Aging Wand: right-click lets time pass for one block (it gets the random ticks of a long wait) or grows
@@ -59,13 +59,23 @@ public class AgingWandItem extends Item {
     }
 
     @Override
+    public boolean isValidRepairItem(ItemStack toRepair, ItemStack repair) {
+        return repair.is(Items.AMETHYST_SHARD) || super.isValidRepairItem(toRepair, repair);
+    }
+
+    @Override
+    public int getEnchantmentValue() {
+        return 12;
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
         BlockState before = level.getBlockState(pos);
         if (before.hasBlockEntity() || before.is(ChronoFieldTags.IMMUNE_BLOCKS)) return InteractionResult.PASS;
         Player player = context.getPlayer();
-        if (player != null && player.getCooldowns().isOnCooldown(context.getItemInHand())) {
+        if (player != null && player.getCooldowns().isOnCooldown(context.getItemInHand().getItem())) {
             return InteractionResult.PASS;
         }
         boolean backwards = player != null && player.isShiftKeyDown();
@@ -85,7 +95,7 @@ public class AgingWandItem extends Item {
             changed = age(serverLevel, pos, before);
         }
         if (!changed) {
-            if (player != null) player.sendOverlayMessage(Component.translatable("message.chronofield.wand_nothing"));
+            if (player != null) player.displayClientMessage(Component.translatable("message.chronofield.wand_nothing"), true);
             return InteractionResult.PASS;
         }
         effects(serverLevel, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, backwards);
@@ -95,12 +105,12 @@ public class AgingWandItem extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (!(target instanceof AgeableMob mob) || !mob.isAlive() || player.getCooldowns().isOnCooldown(stack)) return InteractionResult.PASS;
+        if (!(target instanceof AgeableMob mob) || !mob.isAlive() || player.getCooldowns().isOnCooldown(stack.getItem())) return InteractionResult.PASS;
         boolean backwards = player.isShiftKeyDown();
         if (backwards == mob.isBaby()) return InteractionResult.PASS;
         if (!(player.level() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
         if (ModEnchantments.hasTemporalProtection(mob)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.entity_immune"));
+            player.displayClientMessage(Component.translatable("message.chronofield.entity_immune"), true);
             return InteractionResult.FAIL;
         }
         if (!level.mayInteract(player, target.blockPosition())) return InteractionResult.PASS;
@@ -131,7 +141,7 @@ public class AgingWandItem extends Item {
         for (Property<?> property : state.getProperties()) {
             if (property instanceof IntegerProperty age && ("age".equals(age.getName()) || "stage".equals(age.getName()))) {
                 int value = state.getValue(age);
-                int min = age.getPossibleValues().getFirst();
+                int min = age.getPossibleValues().iterator().next();
                 return value > min ? state.setValue(age, value - 1) : null;
             }
         }
@@ -140,8 +150,8 @@ public class AgingWandItem extends Item {
 
     private static void spend(ItemStack stack, @Nullable Player player, InteractionHand hand) {
         if (player == null) return;
-        stack.hurtAndBreak(1, player, hand);
-        player.getCooldowns().addCooldown(stack, COOLDOWN_TICKS);
+        stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
+        player.getCooldowns().addCooldown(stack.getItem(), COOLDOWN_TICKS);
     }
 
     private static void effects(ServerLevel level, double x, double y, double z, boolean backwards) {
@@ -152,9 +162,8 @@ public class AgingWandItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay,
-                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.aging_wand.desc1").withStyle(ChatFormatting.GREEN));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.aging_wand.desc2").withStyle(ChatFormatting.LIGHT_PURPLE));
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.aging_wand.desc1").withStyle(ChatFormatting.GREEN));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.aging_wand.desc2").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 }

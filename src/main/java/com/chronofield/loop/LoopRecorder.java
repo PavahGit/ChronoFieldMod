@@ -10,7 +10,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.BasePressurePlateBlock;
 import net.minecraft.world.level.block.Block;
@@ -20,7 +19,6 @@ import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
@@ -229,24 +227,24 @@ public final class LoopRecorder {
 
     public void loadWorkers(CompoundTag tag) {
         if (!workerMode) return;
-        ListTag layers = tag.getListOrEmpty("WorkerLayers");
+        ListTag layers = com.chronofield.core.NbtCompat.getList(tag, "WorkerLayers");
         for (int i = 0; i < layers.size() && i < maxLayers; i++) {
-            CompoundTag saved = layers.getCompoundOrEmpty(i);
+            CompoundTag saved = com.chronofield.core.NbtCompat.getCompoundAt(layers, i);
             EchoLayer layer = new EchoLayer(i + 1, durationTicks);
-            ListTag players = saved.getListOrEmpty("Players");
+            ListTag players = com.chronofield.core.NbtCompat.getList(saved, "Players");
             for (int p = 0; p < players.size() && p < MAX_PLAYERS_PER_LAYER; p++) {
-                CompoundTag player = players.getCompoundOrEmpty(p);
-                UUID id = UUID.fromString(player.getStringOr("Id", ""));
-                layer.playerNames.put(id, player.getStringOr("Name", "Echo"));
-                List<EchoFrame> decodedFrames = WorkerRecordingCodec.decodeFrames(player.getLongArray("Frames").orElse(new long[0]));
-                WorkerRecordingCodec.applyHeldItems(decodedFrames, player.getListOrEmpty("HeldItems"));
+                CompoundTag player = com.chronofield.core.NbtCompat.getCompoundAt(players, p);
+                UUID id = UUID.fromString(com.chronofield.core.NbtCompat.getString(player, "Id", ""));
+                layer.playerNames.put(id, com.chronofield.core.NbtCompat.getString(player, "Name", "Echo"));
+                List<EchoFrame> decodedFrames = WorkerRecordingCodec.decodeFrames(player.getLongArray("Frames"));
+                WorkerRecordingCodec.applyHeldItems(decodedFrames, com.chronofield.core.NbtCompat.getList(player, "HeldItems"));
                 layer.playerTracks.put(id, decodedFrames);
             }
-            ListTag actions = saved.getListOrEmpty("Actions");
+            ListTag actions = com.chronofield.core.NbtCompat.getList(saved, "Actions");
             int loadedActions = 0;
             for (int a = 0; a < actions.size() && loadedActions < MAX_ACTIONS_PER_LAYER; a++) {
-                CompoundTag action = actions.getCompoundOrEmpty(a);
-                int tick = action.getIntOr("Tick", -1);
+                CompoundTag action = com.chronofield.core.NbtCompat.getCompoundAt(actions, a);
+                int tick = com.chronofield.core.NbtCompat.getInt(action, "Tick", -1);
                 if (tick < 0 || tick >= durationTicks) continue;
                 layer.workTimeline.computeIfAbsent(tick, k -> new ArrayList<>(1))
                         .add(WorkerRecordingCodec.decodeAction(action));
@@ -254,7 +252,7 @@ public final class LoopRecorder {
             }
             recordedLayers.add(layer);
         }
-        resumeAfterLoad = !recordedLayers.isEmpty() && tag.getBooleanOr("WorkersRunning", false);
+        resumeAfterLoad = !recordedLayers.isEmpty() && com.chronofield.core.NbtCompat.getBoolean(tag, "WorkersRunning", false);
     }
 
     public void recordWorkerAction(WorkerAction action) {
@@ -437,7 +435,7 @@ public final class LoopRecorder {
                     player.getYRot(), player.getXRot(),
                     player.isShiftKeyDown(),
                     player.isSprinting(),
-                    player.isSwinging(),
+                    player.swinging,
                     interacted,
                     player.getMainHandItem().getItem()
             ));
@@ -509,8 +507,7 @@ public final class LoopRecorder {
                             BlockEntity be = level.getBlockEntity(delta.pos());
                             if (be != null) {
                                 try {
-                                    var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), newBeTag);
-                                    be.loadWithComponents(input);
+                                    be.loadWithComponents(newBeTag, level.registryAccess());
                                     be.setChanged();
                                     level.sendBlockUpdated(delta.pos(), delta.newState(), delta.newState(), Block.UPDATE_CLIENTS);
                                 } catch (Exception ignored) {
@@ -614,12 +611,14 @@ public final class LoopRecorder {
     }
 
     public void loadRealWorld(CompoundTag tag) {
-        ListTag blocks = tag.getListOrEmpty("LoopRealWorld");
+        ListTag blocks = com.chronofield.core.NbtCompat.getList(tag, "LoopRealWorld");
         for (int i = 0; i < blocks.size(); i++) {
-            CompoundTag block = blocks.getCompoundOrEmpty(i);
-            BlockPos pos = BlockPos.of(block.getLongOr("Pos", 0L));
+            CompoundTag block = com.chronofield.core.NbtCompat.getCompoundAt(blocks, i);
+            BlockPos pos = BlockPos.of(com.chronofield.core.NbtCompat.getLong(block, "Pos", 0L));
             realBlockStates.put(pos, WorkerRecordingCodec.decodeState(block.get("State")));
-            block.getCompound("Nbt").ifPresent(nbt -> realBlockEntityNbt.put(pos, nbt));
+            if (block.contains("Nbt", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                realBlockEntityNbt.put(pos, block.getCompound("Nbt"));
+            }
         }
     }
 
@@ -645,16 +644,15 @@ public final class LoopRecorder {
                         Block.UPDATE_CLIENTS
                                 | Block.UPDATE_KNOWN_SHAPE
                                 | Block.UPDATE_SUPPRESS_DROPS
-                                | Block.UPDATE_SKIP_ON_PLACE
-                                | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
+                               
+                               
                 );
                 CompoundTag beTag = blockEntityNbt.get(pos);
                 if (beTag != null) {
                     BlockEntity be = level.getBlockEntity(pos);
                     if (be != null) {
                         try {
-                            var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), beTag);
-                            be.loadWithComponents(input);
+                            be.loadWithComponents(beTag, level.registryAccess());
                             be.setChanged();
                             level.sendBlockUpdated(pos, entry.getValue(), entry.getValue(), Block.UPDATE_CLIENTS);
                         } catch (Exception ignored) {

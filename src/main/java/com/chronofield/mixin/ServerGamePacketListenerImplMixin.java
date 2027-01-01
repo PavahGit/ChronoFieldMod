@@ -4,12 +4,12 @@ import com.chronofield.core.ChronoFieldManager;
 import com.chronofield.core.ChronoFieldTags;
 import com.chronofield.core.TimeMode;
 import com.chronofield.mixin.AbstractArrowAccessor;
-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -33,10 +33,10 @@ public abstract class ServerGamePacketListenerImplMixin {
     @Shadow
     public ServerPlayer player;
 
-    @Inject(method = "handlePunch", at = @At("RETURN"))
-    private void chronofield$onPunchFrozenProjectile(ServerboundPunchPacket packet, CallbackInfo ci) {
+    @Inject(method = "handleAnimate", at = @At("RETURN"))
+    private void chronofield$onPunchFrozenProjectile(ServerboundSwingPacket packet, CallbackInfo ci) {
         if (this.player == null || this.player.isSpectator() || this.player.isDeadOrDying()) return;
-        ServerLevel level = this.player.level();
+        ServerLevel level = this.player.serverLevel();
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
         if (manager == null || !manager.getPhaseShiftPhysics().hasAnyFrozenProjectiles()
                 || manager.isStasisFrozen(this.player.getUUID())) {
@@ -53,7 +53,7 @@ public abstract class ServerGamePacketListenerImplMixin {
         List<Projectile> projectiles = level.getEntitiesOfClass(Projectile.class, search,
                 p -> !p.isRemoved()
                         && !(p instanceof AbstractArrow a && ((AbstractArrowAccessor) a).chronofield$isInGround())
-                        && !p.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                        && !p.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                         && (manager.getPhaseShiftPhysics().isLockedInStasis(p.getUUID())
                         || manager.isEntityInLocalStasis(p.getUUID())
                         || manager.resolveAt(p.getX(), p.getY() + p.getBbHeight() * 0.5, p.getZ(), p).effectiveMode() == TimeMode.STASIS));

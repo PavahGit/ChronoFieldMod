@@ -5,7 +5,7 @@ import com.chronofield.registry.ModRegistry;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -18,7 +18,8 @@ public class ReturnPearlEntity extends ThrowableItemProjectile {
     }
 
     public ReturnPearlEntity(Level level, LivingEntity thrower, ItemStack stack) {
-        super(ModRegistry.RETURN_PEARL_ENTITY, thrower, level, stack);
+        super(ModRegistry.RETURN_PEARL_ENTITY, thrower, level);
+        this.setItem(stack);
     }
 
     @Override

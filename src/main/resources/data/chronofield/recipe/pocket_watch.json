@@ -7,9 +7,15 @@
     " G "
   ],
   "key": {
-    "G": "minecraft:gold_ingot",
-    "A": "minecraft:amethyst_shard",
-    "C": "minecraft:clock"
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    }
   },
   "result": {
     "id": "chronofield:pocket_watch",

@@ -104,9 +104,7 @@ class RewindFidelityTest {
         } finally {
             buf.release();
         }
-        assertFalse(GameType.isValidId(-1));
-        assertFalse(GameType.isValidId(99));
-        assertTrue(GameType.isValidId(GameType.SURVIVAL.getId()));
-        assertTrue(GameType.isValidId(GameType.CREATIVE.getId()));
+        assertEquals(GameType.SURVIVAL, GameType.byId(GameType.SURVIVAL.getId()));
+        assertEquals(GameType.CREATIVE, GameType.byId(GameType.CREATIVE.getId()));
     }
 }

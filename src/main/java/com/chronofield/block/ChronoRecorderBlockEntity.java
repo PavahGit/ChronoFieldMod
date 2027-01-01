@@ -9,9 +9,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.Arrays;
 
@@ -95,20 +95,20 @@ public class ChronoRecorderBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putInt("Length", length);
         output.putInt("Cursor", cursor);
         output.putString("Tape", encode(tape, length));
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        length = Math.clamp(input.getIntOr("Length", 0), 0, MAX_TICKS);
-        tape = decode(input.getStringOr("Tape", ""), length);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        length = Math.clamp(input.getInt("Length"), 0, MAX_TICKS);
+        tape = decode(input.getString("Tape"), length);
         length = Math.min(length, tape.length);
-        cursor = Math.clamp(input.getIntOr("Cursor", 0), 0, Math.max(0, length - 1));
+        cursor = Math.clamp(input.getInt("Cursor"), 0, Math.max(0, length - 1));
     }
 
     /** One hexadecimal digit per tick: compact and robust against hand-edited saves. */

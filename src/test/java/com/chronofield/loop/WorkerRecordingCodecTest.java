@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -39,7 +39,7 @@ class WorkerRecordingCodecTest {
         roundTrip(WorkerAction.placing(pos, Blocks.AIR.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState(), Items.OAK_PLANKS));
         roundTrip(WorkerAction.breaking(pos, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7), Items.AIR));
         roundTrip(WorkerAction.attacking(pos, Blocks.AIR.defaultBlockState(), Items.IRON_SWORD,
-                new Vec3(1.5, 64.0, -2.25), 6.0f, EntityTypes.HUSK));
+                new Vec3(1.5, 64.0, -2.25), 6.0f, EntityType.HUSK));
         roundTrip(WorkerAction.shooting(pos, Items.BOW, Items.SPECTRAL_ARROW,
                 new Vec3(2.0, 65.5, 3.0), new Vec3(0.0, 0.2, 2.4), 3.0f));
         roundTrip(WorkerAction.interacting(pos, Blocks.DIRT.defaultBlockState(),
@@ -102,7 +102,7 @@ class WorkerRecordingCodecTest {
     void forgedAttackValuesAreBoundedAndSanitized() {
         CompoundTag forged = WorkerRecordingCodec.encodeAction(1, WorkerAction.attacking(
                 new BlockPos(0, 64, 0), Blocks.AIR.defaultBlockState(), Items.IRON_SWORD,
-                new Vec3(0, 64, 0), 10.0f, EntityTypes.HUSK));
+                new Vec3(0, 64, 0), 10.0f, EntityType.HUSK));
         forged.putFloat("Damage", 99999.0f);
         forged.putDouble("OriginX", Double.NaN);
         WorkerAction decoded = WorkerRecordingCodec.decodeAction(forged);

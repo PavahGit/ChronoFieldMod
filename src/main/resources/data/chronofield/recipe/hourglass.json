@@ -7,9 +7,15 @@
     "GGG"
   ],
   "key": {
-    "G": "minecraft:gold_ingot",
-    "S": "minecraft:sand",
-    "A": "minecraft:amethyst_shard"
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "S": {
+      "item": "minecraft:sand"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    }
   },
   "result": {
     "id": "chronofield:hourglass",

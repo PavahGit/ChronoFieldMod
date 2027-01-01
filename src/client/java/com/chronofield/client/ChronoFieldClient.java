@@ -31,19 +31,18 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientBlockEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.core.registries.BuiltInClientRegistries;
-import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
@@ -51,18 +50,24 @@ public class ChronoFieldClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // 1. Register EchoPhantomEntity, ChronoOrbEntity & Chronophage model/renderer
-        ModelLayerRegistry.registerModelLayer(ChronophageModel.LAYER, ChronophageModel::createBodyLayer);
-        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModRegistry.ECHO_PHANTOM_ENTITY, EchoPhantomRenderer::new);
-        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModRegistry.CHRONO_ORB_ENTITY, ThrownItemRenderer::new);
-        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModRegistry.RETURN_PEARL_ENTITY, ThrownItemRenderer::new);
-        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModRegistry.CHRONOPHAGE_ENTITY, ChronophageRenderer::new);
+        EntityModelLayerRegistry.registerModelLayer(ChronophageModel.LAYER, ChronophageModel::createBodyLayer);
+        EntityRendererRegistry.register(ModRegistry.ECHO_PHANTOM_ENTITY, EchoPhantomRenderer::new);
+        EntityRendererRegistry.register(ModRegistry.CHRONO_ORB_ENTITY, ThrownItemRenderer::new);
+        EntityRendererRegistry.register(ModRegistry.RETURN_PEARL_ENTITY, ThrownItemRenderer::new);
+        EntityRendererRegistry.register(ModRegistry.CHRONOPHAGE_ENTITY, ChronophageRenderer::new);
 
-        // 2. Register HUD overlay & Phase Caliper telemetry HUD
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.MISC_OVERLAYS,
-                Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "phase_caliper_hud"),
-                PhaseCaliperHud::extractHud
-        );
+        // 2. Register HUD overlay, Phase Caliper telemetry HUD & world-space field renderer
+        HudRenderCallback.EVENT.register((graphics, tickCounter) -> PhaseCaliperHud.extractHud(graphics));
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            if (context.consumers() == null || context.matrixStack() == null) return;
+            ChronoFieldWorldRenderer.renderFieldVisuals(
+                    context.camera(),
+                    context.frustum(),
+                    context.world(),
+                    context.tickCounter().getGameTimeDeltaPartialTick(false),
+                    context.consumers()
+            );
+        });
 
         // 3. Advance client tick accumulators on START_CLIENT_TICK (BEFORE ClientLevel.tickEntities)
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
@@ -78,9 +83,9 @@ public class ChronoFieldClient implements ClientModInitializer {
         });
 
         // Arrows from a Delay bow wait for this key
-        KeyMapping releaseDelayed = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.chronofield.release_delayed", InputConstants.Type.KEYBOARD, InputConstants.KEY_R,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "main"))));
+        KeyMapping releaseDelayed = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.chronofield.release_delayed", InputConstants.Type.KEYSYM, InputConstants.KEY_R,
+                "key.categories.chronofield"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean pressed = false;
             while (releaseDelayed.consumeClick()) pressed = true;
@@ -122,13 +127,13 @@ public class ChronoFieldClient implements ClientModInitializer {
                 }));
 
         ClientPlayNetworking.registerGlobalReceiver(OpenAnchorScreenPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> Minecraft.getInstance().setScreenAndShow(new ChronoAnchorScreen(payload))));
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new ChronoAnchorScreen(payload))));
 
         ClientPlayNetworking.registerGlobalReceiver(OpenGateScreenPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> Minecraft.getInstance().setScreenAndShow(new ChronoGateScreen(payload))));
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new ChronoGateScreen(payload))));
 
         ClientPlayNetworking.registerGlobalReceiver(OpenEraScreenPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> Minecraft.getInstance().setScreenAndShow(new EraShifterScreen(payload))));
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new EraShifterScreen(payload))));
 
         ClientBlockEntityEvents.BLOCK_ENTITY_LOAD.register((blockEntity, level) -> {
             if (blockEntity instanceof EraShifterBlockEntity shifter) ChronoFieldWorldRenderer.ERA_SHIFTERS.add(shifter);

@@ -4,7 +4,7 @@ import com.chronofield.ChronoFieldMod;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * S2C packet syncing Phase Caliper single-entity local Stasis to nearby clients
@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
  */
 public record EntityStasisSyncPayload(int entityId, int remainingTicks) implements CustomPacketPayload {
     public static final Type<EntityStasisSyncPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "entity_stasis_sync")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "entity_stasis_sync")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, EntityStasisSyncPayload> STREAM_CODEC =

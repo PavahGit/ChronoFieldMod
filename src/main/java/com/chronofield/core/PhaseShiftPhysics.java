@@ -12,7 +12,7 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -142,8 +142,8 @@ public final class PhaseShiftPhysics {
                     && state.storedVelocity.lengthSqr() > 1e-6
                     && entity.getDeltaMovement().lengthSqr() > 1e-6) {
                 entity.setDeltaMovement(state.storedVelocity);
-                entity.needsSync = true;
-                entity.syncVelocity = true;
+                entity.hasImpulse = true;
+                entity.hurtMarked = true;
             }
             tracked.remove(id);
             recomputeFrozenProjectileCount();
@@ -154,8 +154,8 @@ public final class PhaseShiftPhysics {
         entity.setNoGravity(state.originalNoGravity);
         if (applyVelocity) {
             entity.setDeltaMovement(state.storedVelocity);
-            entity.needsSync = true;
-            entity.syncVelocity = true;
+            entity.hasImpulse = true;
+            entity.hurtMarked = true;
             if (state.kineticCharges > 0 && entity.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(
                         ParticleTypes.CRIT,
@@ -174,7 +174,7 @@ public final class PhaseShiftPhysics {
         entity.setNoGravity(true);
         entity.setDeltaMovement(Vec3.ZERO);
         entity.setOldPosAndRot();
-        entity.needsSync = true;
+        entity.hasImpulse = true;
     }
 
     /**
@@ -250,10 +250,10 @@ public final class PhaseShiftPhysics {
                 0.85f, 0.75f + 0.22f * state.kineticCharges);
 
         if (striker != null) {
-            striker.sendOverlayMessage(Component.translatable(
+            striker.displayClientMessage(Component.translatable(
                     "message.chronofield.kinetic_charge",
                     state.kineticCharges, MAX_KINETIC_CHARGES, String.format(java.util.Locale.ROOT, "%.1fx", multiplier)
-            ));
+            ), true);
         }
         return state.kineticCharges;
     }
@@ -276,7 +276,7 @@ public final class PhaseShiftPhysics {
         entity.yRotO = yRot;
         entity.xRotO = xRot;
         entity.setDeltaMovement(Vec3.ZERO);
-        entity.needsSync = true;
+        entity.hasImpulse = true;
     }
 
     public Vec3 getStoredVelocity(UUID entityId) {

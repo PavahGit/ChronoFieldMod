@@ -44,7 +44,6 @@ public abstract class SoundEngineMixin {
         return sound == null
                 || sound.isRelative()
                 || sound.getAttenuation() == SoundInstance.Attenuation.NONE
-                || sound.getSource() == SoundSource.MUSIC
-                || sound.getSource() == SoundSource.UI;
+                || sound.getSource() == SoundSource.MUSIC;
     }
 }

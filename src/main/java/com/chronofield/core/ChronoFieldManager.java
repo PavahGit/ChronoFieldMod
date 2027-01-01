@@ -762,7 +762,7 @@ public final class ChronoFieldManager {
     }
 
     public void applyEntityDilation(Entity entity, double scale, int durationTicks) {
-        if (entity.isRemoved() || entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
+        if (entity.isRemoved() || entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
         double clamped = Math.clamp(scale, 0.05, 3.5);
         if (clamped < 1.0 && ModEnchantments.hasTemporalProtection(entity)) return;
         int ticks = Math.max(1, durationTicks);
@@ -914,7 +914,7 @@ public final class ChronoFieldManager {
     // ---- Chunk Load/Unload Safety ----
 
     public void onChunkStatusChanged(ChunkPos chunkPos) {
-        List<ChronoField> fields = spatialIndex.getFieldsInChunk(chunkPos.x(), chunkPos.z());
+        List<ChronoField> fields = spatialIndex.getFieldsInChunk(chunkPos.x, chunkPos.z);
         if (fields == null || fields.isEmpty()) return;
         boolean changedAny = false;
         for (ChronoField field : fields) {
@@ -934,7 +934,7 @@ public final class ChronoFieldManager {
 
     /** Called during CHUNK_UNLOAD while the chunk is still technically present in the chunk map. */
     public void onChunkUnloading(ChunkPos chunkPos) {
-        List<ChronoField> fields = spatialIndex.getFieldsInChunk(chunkPos.x(), chunkPos.z());
+        List<ChronoField> fields = spatialIndex.getFieldsInChunk(chunkPos.x, chunkPos.z);
         if (fields == null || fields.isEmpty()) return;
         boolean changedAny = false;
         for (ChronoField field : fields) {
@@ -1743,7 +1743,7 @@ public final class ChronoFieldManager {
         double rangeSq = range * range;
         for (ServerPlayer player : level.players()) {
             if (player.position().distanceToSqr(pos) <= rangeSq) {
-                player.sendOverlayMessage(message);
+                player.displayClientMessage(message, true);
             }
         }
     }

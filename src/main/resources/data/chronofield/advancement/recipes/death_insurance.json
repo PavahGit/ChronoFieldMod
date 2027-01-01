@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "chronofield:death_insurance"
+        "recipe": "chronofield:death_insurance"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

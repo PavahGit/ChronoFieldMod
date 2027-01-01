@@ -13,7 +13,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +38,7 @@ public record UpdateAnchorPayload(
         int loopMaxLayers,
         FieldVisibility visibility,
         TargetFilterMode filterMode,
-        List<Identifier> filteredEntities,
+        List<ResourceLocation> filteredEntities,
         double pulseScaleA,
         double pulseScaleB,
         int pulseIntervalTicks,
@@ -58,7 +58,7 @@ public record UpdateAnchorPayload(
     }
 
     public static final Type<UpdateAnchorPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "update_anchor")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "update_anchor")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, UpdateAnchorPayload> STREAM_CODEC =
@@ -83,7 +83,7 @@ public record UpdateAnchorPayload(
                         int count = Math.min(ChronoField.MAX_FILTERED_ENTITY_TYPES, p.filteredEntities.size());
                         buf.writeVarInt(count);
                         for (int i = 0; i < count; i++) {
-                            buf.writeIdentifier(p.filteredEntities.get(i));
+                            buf.writeResourceLocation(p.filteredEntities.get(i));
                         }
                         buf.writeDouble(p.pulseScaleA);
                         buf.writeDouble(p.pulseScaleB);
@@ -109,9 +109,9 @@ public record UpdateAnchorPayload(
                         FieldVisibility visibility = buf.readEnum(FieldVisibility.class);
                         TargetFilterMode filterMode = buf.readEnum(TargetFilterMode.class);
                         int filterCount = Math.clamp(buf.readVarInt(), 0, ChronoField.MAX_FILTERED_ENTITY_TYPES);
-                        List<Identifier> filtered = new ArrayList<>(filterCount);
+                        List<ResourceLocation> filtered = new ArrayList<>(filterCount);
                         for (int i = 0; i < filterCount; i++) {
-                            Identifier parsed = Identifier.tryParse(buf.readUtf(256));
+                            ResourceLocation parsed = ResourceLocation.tryParse(buf.readUtf(256));
                             if (parsed != null) {
                                 filtered.add(parsed);
                             }

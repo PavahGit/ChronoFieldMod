@@ -7,9 +7,15 @@
     "AGA"
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "G": "minecraft:glass",
-    "P": "minecraft:ender_pearl"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "P": {
+      "item": "minecraft:ender_pearl"
+    }
   },
   "result": {
     "id": "chronofield:phase_block",

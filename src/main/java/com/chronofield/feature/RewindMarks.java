@@ -215,14 +215,13 @@ public final class RewindMarks {
 
         if (entity instanceof ServerPlayer player) {
             if (player.connection != null) {
-                player.connection.resetFlyingTicks();
                 player.connection.teleport(dest.x, dest.y, dest.z, f.yRot(), f.xRot());
             }
         } else {
-            entity.snapTo(dest.x, dest.y, dest.z, f.yRot(), f.xRot());
+            entity.moveTo(dest.x, dest.y, dest.z, f.yRot(), f.xRot());
             entity.setYHeadRot(f.yHeadRot());
             entity.setYBodyRot(f.yRot());
-            entity.needsSync = true;
+            entity.hasImpulse = true;
         }
         entity.setDeltaMovement(Vec3.ZERO);
         entity.resetFallDistance();

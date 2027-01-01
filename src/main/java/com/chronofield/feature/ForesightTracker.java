@@ -54,7 +54,7 @@ public final class ForesightTracker {
                 continue;
             }
 
-            List<ForesightSyncPayload.Marker> markers = collectForViewer(viewer, viewer.level());
+            List<ForesightSyncPayload.Marker> markers = collectForViewer(viewer, viewer.serverLevel());
             if (!markers.isEmpty()) {
                 PLAYERS_WITH_MARKERS.add(viewerId);
                 ModNetworking.sendToPlayer(viewer, new ForesightSyncPayload(markers));

@@ -14,10 +14,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,7 +44,7 @@ public final class ReturnPearls {
 
         Run(ServerPlayer player, ReturnPearlEntity pearl) {
             this.player = player;
-            this.dimension = player.level().dimension();
+            this.dimension = player.serverLevel().dimension();
             this.origin = player.position();
             this.yRot = player.getYRot();
             this.xRot = player.getXRot();
@@ -68,18 +67,18 @@ public final class ReturnPearls {
             if (run == null) throwPearl(player, hand);
             else showCountdown(run);
         } else if (run == null) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.return_pearl_idle"));
+            player.displayClientMessage(Component.translatable("message.chronofield.return_pearl_idle"), true);
         } else {
             RUNS.remove(player.getUUID());
             boolean away = run.pearl == null;
             finish(run, ChronoFieldConfig.get().returnPearlCooldownTicks * (away ? 2 : 1));
-            player.sendOverlayMessage(Component.translatable(away
-                    ? "message.chronofield.return_pearl_stay" : "message.chronofield.return_pearl_recalled"));
+            player.displayClientMessage(Component.translatable(away
+                    ? "message.chronofield.return_pearl_stay" : "message.chronofield.return_pearl_recalled"), true);
         }
     }
 
     private static void throwPearl(ServerPlayer player, InteractionHand hand) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         ItemStack stack = player.getItemInHand(hand);
         ReturnPearlEntity pearl = new ReturnPearlEntity(level, player, stack.copyWithCount(1));
         pearl.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.5f, 1.0f);
@@ -88,7 +87,7 @@ public final class ReturnPearls {
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 0.6f, 1.3f);
         player.awardStat(Stats.ITEM_USED.get(stack.getItem()));
-        stack.hurtAndBreak(1, player, hand);
+        stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
     }
 
     /** The pearl hit something: its thrower, and nobody else, goes there. */
@@ -99,13 +98,13 @@ public final class ReturnPearls {
             if (run.pearl != pearl) continue;
             run.pearl = null;
             ServerPlayer player = run.player;
-            if (!player.isAlive() || player.isRemoved() || player.isSpectator() || player.isSleeping() || player.level() != pearl.level()) {
+            if (!player.isAlive() || player.isRemoved() || player.isSpectator() || player.isSleeping() || player.serverLevel() != pearl.level()) {
                 it.remove();
                 finish(run, ChronoFieldConfig.get().returnPearlCooldownTicks);
                 return;
             }
-            teleport(player, pearl.oldPosition(), 0.0f, 0.0f, Relative.ROTATION);
-            player.hurtServer(player.level(), player.damageSources().enderPearl(), 2.0f);
+            teleport(player, new Vec3(pearl.xo, pearl.yo, pearl.zo), 0.0f, 0.0f, java.util.EnumSet.of(RelativeMovement.X_ROT, RelativeMovement.Y_ROT));
+            player.hurt(player.damageSources().fall(), 2.0f);
             return;
         }
     }
@@ -118,7 +117,7 @@ public final class ReturnPearls {
     /** @return true when the run is over */
     private static boolean advance(Run run) {
         ServerPlayer player = run.player;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         int cooldown = ChronoFieldConfig.get().returnPearlCooldownTicks;
         if (player.isRemoved() || !player.isAlive() || player.isSpectator() || level.dimension() != run.dimension) {
             finish(run, cooldown);
@@ -154,7 +153,7 @@ public final class ReturnPearls {
 
     private static void returnPlayer(Run run) {
         ServerPlayer player = run.player;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         // Unloaded chunks collide with nothing: load what the search looks at first
         for (int x = (int) Math.floor(run.origin.x - 2.0) >> 4; x <= (int) Math.floor(run.origin.x + 2.0) >> 4; x++) {
             for (int z = (int) Math.floor(run.origin.z - 2.0) >> 4; z <= (int) Math.floor(run.origin.z + 2.0) >> 4; z++) {
@@ -163,7 +162,7 @@ public final class ReturnPearls {
         }
         Vec3 spot = returnSpot(run.origin, pos -> PocketWatchRewinder.fits(level, player, pos));
         if (spot == null) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.return_pearl_blocked"));
+            player.displayClientMessage(Component.translatable("message.chronofield.return_pearl_blocked"), true);
             return;
         }
         if (player.isSleeping()) player.stopSleeping();
@@ -180,11 +179,12 @@ public final class ReturnPearls {
         return null;
     }
 
-    private static void teleport(ServerPlayer player, Vec3 pos, float yRot, float xRot, Set<Relative> relatives) {
-        ServerLevel level = player.level();
+    private static void teleport(ServerPlayer player, Vec3 pos, float yRot, float xRot, Set<RelativeMovement> relatives) {
+        ServerLevel level = player.serverLevel();
         player.stopFallFlying();
         // Leaves any vehicle and goes through the connection, so the client does not rubber-band
-        player.teleport(new TeleportTransition(level, pos, Vec3.ZERO, yRot, xRot, relatives, TeleportTransition.DO_NOTHING));
+        player.stopRiding();
+        player.teleportTo(level, pos.x, pos.y, pos.z, relatives, yRot, xRot);
         player.resetFallDistance();
         player.resetCurrentImpulseContext();
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
@@ -194,15 +194,15 @@ public final class ReturnPearls {
     }
 
     private static void showCountdown(Run run) {
-        run.player.sendOverlayMessage(Component.translatable("message.chronofield.return_pearl_countdown",
-                (run.ticksLeft + 19) / 20));
+        run.player.displayClientMessage(Component.translatable("message.chronofield.return_pearl_countdown",
+                (run.ticksLeft + 19) / 20), true);
     }
 
     /** The caller removes the run. The cooldown starts only now, as it would block the cancelling click. */
     private static void finish(Run run, int cooldown) {
         if (run.pearl != null) run.pearl.discard();
         if (cooldown > 0 && !run.player.isCreative()) {
-            run.player.getCooldowns().addCooldown(new ItemStack(ModRegistry.RETURN_PEARL_ITEM), cooldown);
+            run.player.getCooldowns().addCooldown(ModRegistry.RETURN_PEARL_ITEM, cooldown);
         }
     }
 

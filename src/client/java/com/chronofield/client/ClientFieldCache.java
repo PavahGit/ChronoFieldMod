@@ -19,7 +19,6 @@ import com.chronofield.feature.TemporalRiftSpawner;
 import com.chronofield.loop.EchoPhantomEntity;
 import com.chronofield.mixin.IronGolemAccessor;
 import com.chronofield.mixin.LivingEntityAccessor;
-import com.chronofield.mixin.SwingStateAccessor;
 import com.chronofield.mixin.WalkAnimationStateAccessor;
 import com.chronofield.network.EntityStasisSyncPayload;
 import com.chronofield.network.EntityTimeOverridePayload;
@@ -31,17 +30,16 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -121,7 +119,7 @@ public final class ClientFieldCache {
         public boolean creativeMode;
         public FieldVisibility visibility = FieldVisibility.FULL;
         public TargetFilterMode filterMode = TargetFilterMode.ALL;
-        public Set<Identifier> filteredEntityTypes = Set.of();
+        public Set<ResourceLocation> filteredEntityTypes = Set.of();
         public String linkedFieldId;
         public int linkedFollowerCount;
         public long anomalySeed;
@@ -516,21 +514,19 @@ public final class ClientFieldCache {
             }
 
             LivingEntityAccessor livingAcc = (LivingEntityAccessor) living;
-            SwingStateAccessor swingAcc = (SwingStateAccessor) livingAcc.chronofield$getSwingState();
             int flags = e.animFlags();
             if ((flags & EntityFrame.ANIM_FLAG_SWINGING) != 0) {
                 InteractionHand hand = (flags & EntityFrame.ANIM_FLAG_SWING_OFFHAND) != 0
                         ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-                if (!living.isSwinging()) {
-                    livingAcc.chronofield$getSwingState().startIfAble(hand, SwingAnimation.DEFAULT, 6);
-                }
-                swingAcc.chronofield$setOldAnimation(swingAcc.chronofield$getAnimation());
-                swingAcc.chronofield$setAnimation(Math.clamp(e.swingProgress() / 100.0f, 0.0f, 1.0f));
+                living.swinging = true;
+                living.swingingArm = hand;
+                living.oAttackAnim = living.attackAnim;
+                living.attackAnim = Math.clamp(e.swingProgress() / 100.0f, 0.0f, 1.0f);
             } else {
-                swingAcc.chronofield$setCurrentSwing(null);
-                swingAcc.chronofield$setTicks(0);
-                swingAcc.chronofield$setOldAnimation(0.0f);
-                swingAcc.chronofield$setAnimation(0.0f);
+                living.swinging = false;
+                living.swingTime = 0;
+                living.oAttackAnim = 0.0f;
+                living.attackAnim = 0.0f;
             }
 
             if (living instanceof IronGolem golem) {
@@ -617,7 +613,7 @@ public final class ClientFieldCache {
         if (!hasAnyActiveEffect() || entity == null || entity instanceof Player || entity instanceof EchoPhantomEntity) {
             return false;
         }
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
         if (LOCAL_STASIS_ENTITIES.containsKey(entity.getId()) || LINKED_OVERRIDES.containsKey(entity.getId())) {
             return false;
         }
@@ -970,7 +966,7 @@ public final class ClientFieldCache {
     /** Client copy of the server's edge stop, so a fast arrow is not drawn deeper than it really is. */
     public static boolean freezeAtStasisEdge(Entity entity, StasisEdge.Flight flight) {
         if (!hasOperationalStasis) return false;
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
         ClientEntityOverride ov = ENTITY_OVERRIDES.get(entity.getId());
         if (ov != null && ov.scale < 0.0f) return false;
         if (ModEnchantments.hasTemporalProtection(entity)) return false;
@@ -1011,7 +1007,7 @@ public final class ClientFieldCache {
         if (!hasAnyActiveEffect() || entity == null || entity instanceof Player || entity instanceof EchoPhantomEntity) {
             return ClientTickDecision.NORMAL;
         }
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) {
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) {
             return ClientTickDecision.NORMAL;
         }
         if (LOCAL_STASIS_ENTITIES.containsKey(entity.getId())) {

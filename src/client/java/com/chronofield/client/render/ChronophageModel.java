@@ -1,6 +1,9 @@
 package com.chronofield.client.render;
 
+import com.chronofield.entity.ChronophageEntity;
 import com.chronofield.registry.ModRegistry;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -18,11 +21,12 @@ import net.minecraft.util.Mth;
  * tattered void coattails, a recessed chest hourglass core, rear obsidian crown shards,
  * and a completely blank pitch-black front face (no eyes, no mouth, no back clock halo).
  */
-public class ChronophageModel extends EntityModel<ChronophageRenderer.ChronophageRenderState> {
+public class ChronophageModel extends EntityModel<ChronophageEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(ModRegistry.id("chronophage"), "main");
 
     private static final float DEG = Mth.DEG_TO_RAD;
 
+    private final ModelPart root;
     private final ModelPart bodyRoot;
     private final ModelPart rightLeg;
     private final ModelPart rightShin;
@@ -43,7 +47,8 @@ public class ChronophageModel extends EntityModel<ChronophageRenderer.Chronophag
     private final ModelPart coatSideR;
 
     public ChronophageModel(ModelPart root) {
-        super(root);
+        super();
+        this.root = root;
         this.bodyRoot = root.getChild("root");
         this.rightLeg = this.bodyRoot.getChild("right_leg");
         this.rightShin = this.rightLeg.getChild("right_shin");
@@ -259,16 +264,28 @@ public class ChronophageModel extends EntityModel<ChronophageRenderer.Chronophag
     }
 
     @Override
-    public void setupAnim(ChronophageRenderer.ChronophageRenderState state) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer consumer, int packedLight, int packedOverlay, int color) {
+        this.root.render(poseStack, consumer, packedLight, packedOverlay, color);
+    }
 
-        float age = state.ageInTicks;
-        float walkPos = state.walkAnimationPos;
-        float walkSpeed = Math.min(1.0f, state.walkAnimationSpeed);
+    @Override
+    public void setupAnim(ChronophageEntity entity, float walkPos, float rawWalkSpeed, float age, float netHeadYaw, float headPitchDeg) {
+        this.root.getAllParts().forEach(ModelPart::resetPose);
+
+        float walkSpeed = Math.min(1.0f, rawWalkSpeed);
+        float swingAnim = entity.getAttackAnim(0.0f);
+        if (entity.isFrozenInStasis()) {
+            age = entity.clientFrozenAge;
+            walkPos = entity.clientFrozenWalkPos;
+            walkSpeed = Math.min(1.0f, entity.clientFrozenWalkSpeed);
+            swingAnim = entity.clientFrozenSwing;
+            netHeadYaw = Mth.wrapDegrees(entity.clientFrozenHeadRot - entity.clientFrozenBodyRot);
+            headPitchDeg = entity.clientFrozenXRot;
+        }
 
         // Eerie horror head look + subtle unsettling tilt twitch
-        float headYaw = Math.clamp(state.yRot, -55.0f, 55.0f) * DEG * 0.85f;
-        float headPitch = Math.clamp(state.xRot, -35.0f, 35.0f) * DEG * 0.7f;
+        float headYaw = Math.clamp(netHeadYaw, -55.0f, 55.0f) * DEG * 0.85f;
+        float headPitch = Math.clamp(headPitchDeg, -35.0f, 35.0f) * DEG * 0.7f;
         this.head.yRot += headYaw;
         this.head.xRot += headPitch;
         this.head.zRot += Mth.sin(age * 0.045f) * 0.09f;
@@ -300,9 +317,9 @@ public class ChronophageModel extends EntityModel<ChronophageRenderer.Chronophag
         this.leftForearm.xRot += Math.min(0.0f, stride * 0.28f) - Mth.sin(age * 0.05f - 0.8f) * 0.03f;
 
         // Simple melee attack arm swipe
-        if (state.swingAnim > 0.0f) {
-            float swing = Mth.sin(state.swingAnim * Mth.PI);
-            float snap = Mth.sin((1.0f - (1.0f - state.swingAnim) * (1.0f - state.swingAnim)) * Mth.PI);
+        if (swingAnim > 0.0f) {
+            float swing = Mth.sin(swingAnim * Mth.PI);
+            float snap = Mth.sin((1.0f - (1.0f - swingAnim) * (1.0f - swingAnim)) * Mth.PI);
             this.rightArm.xRot -= snap * 1.35f;
             this.rightArm.yRot += swing * 0.35f;
             this.rightForearm.xRot -= swing * 0.55f;

@@ -29,7 +29,7 @@ import java.util.UUID;
 public final class FastForwardEffects {
     private static final int MAX_TRACKED = 128;
     private static final int EXTRA_TICKS_PER_SERVER_TICK = 3; // 1 vanilla + 3 extra = 4x speed
-    private static final DustParticleOptions AMBER_DUST = new DustParticleOptions(0xFFAA22, 0.9f);
+    private static final DustParticleOptions AMBER_DUST = new DustParticleOptions(net.minecraft.world.phys.Vec3.fromRGB24(0xFFAA22).toVector3f(), 0.9f);
 
     private static final class Entry {
         final ResourceKey<Level> dimension;
@@ -47,7 +47,7 @@ public final class FastForwardEffects {
 
     public static void apply(ServerLevel level, LivingEntity target, int durationTicks) {
         if (!target.isAlive() || durationTicks <= 0) return;
-        if (target.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
+        if (target.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
         if (ModEnchantments.hasTemporalProtection(target)) return;
         if (target instanceof ServerPlayer sp && sp.isSpectator()) return;
 
@@ -99,7 +99,7 @@ public final class FastForwardEffects {
                     if (effect.isInfiniteDuration()) continue;
                     for (int step = 0; step < EXTRA_TICKS_PER_SERVER_TICK; step++) {
                         if (!target.isAlive() || target.getEffect(effect.getEffect()) != effect) break;
-                        boolean aliveEffect = effect.tickServer(level, target, () -> {});
+                        boolean aliveEffect = effect.tick(target, () -> {});
                         if (!aliveEffect) {
                             target.removeEffect(effect.getEffect());
                             break;
@@ -117,7 +117,7 @@ public final class FastForwardEffects {
                     target.setRemainingFireTicks(nextFire);
                     if (fire >= 20 && (entry.remainingTicks % 7) == 0
                             && !(target instanceof ServerPlayer sp && sp.isCreative())) {
-                        target.hurtServer(level, level.damageSources().onFire(), 1.0f);
+                        target.hurt(level.damageSources().onFire(), 1.0f);
                     }
                 }
             }

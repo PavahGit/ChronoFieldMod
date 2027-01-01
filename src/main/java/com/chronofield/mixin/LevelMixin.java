@@ -8,12 +8,10 @@ import com.chronofield.watch.BlockActionCapture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -99,9 +97,7 @@ public abstract class LevelMixin {
         BlockEntity oldBe = serverLevel.getBlockEntity(pos);
         if (oldBe != null) {
             try {
-                TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, serverLevel.registryAccess());
-                oldBe.saveWithFullMetadata(out);
-                oldBeNbt = out.buildResult();
+                oldBeNbt = oldBe.saveWithFullMetadata(serverLevel.registryAccess());
             } catch (Exception ignored) {
             }
         }

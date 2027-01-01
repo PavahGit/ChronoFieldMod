@@ -10,12 +10,11 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.SteppedInterpolationHandler;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,8 +24,6 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,12 +65,6 @@ public class EchoPhantomEntity extends Entity {
         super(type, level);
         this.noPhysics = false;
         this.setNoGravity(true);
-    }
-
-    @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        // Positions are sent every tick; spread over a few, packets that arrive unevenly do not show as stutter
-        return SteppedInterpolationHandler.create(this, 3);
     }
 
     @Override
@@ -198,7 +189,7 @@ public class EchoPhantomEntity extends Entity {
         Vec3 target = new Vec3(frame.x(), frame.y(), frame.z());
         Vec3 delta = target.subtract(this.position());
         if (delta.lengthSqr() > 16.0) {
-            this.absSnapTo(frame.x(), frame.y(), frame.z(), frame.yRot(), frame.xRot());
+            this.moveTo(frame.x(), frame.y(), frame.z(), frame.yRot(), frame.xRot());
         } else {
             this.setDeltaMovement(delta);
             this.move(MoverType.SELF, delta);
@@ -215,7 +206,7 @@ public class EchoPhantomEntity extends Entity {
         this.setHeldItem(frame.heldItem());
 
         // Ensure pressure plates & tripwires under the EchoPhantom trigger cleanly
-        this.applyEffectsFromBlocks();
+        this.checkInsideBlocks();
 
         // Replay recorded block interaction (buttons, levers, doors, trapdoors)
         if (frame.interactedBlock() != null) {
@@ -291,32 +282,33 @@ public class EchoPhantomEntity extends Entity {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
         // Echo phantoms are intangible temporal projections
         return false;
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
-        this.setFieldId(input.getStringOr("FieldId", ""));
-        this.setSourcePlayerName(input.getStringOr("SourceName", "Echo"));
+    protected void readAdditionalSaveData(CompoundTag input) {
+        this.setFieldId(input.getString("FieldId"));
+        String name = input.getString("SourceName");
+        this.setSourcePlayerName(name.isEmpty() ? "Echo" : name);
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    protected void addAdditionalSaveData(CompoundTag output) {
         output.putString("FieldId", this.getFieldId());
         output.putString("SourceName", this.getSourcePlayerName());
     }
 
     @Nullable
     public static EchoPhantomEntity spawnForField(ServerLevel level, EntityType<EchoPhantomEntity> type, String fieldId, String playerName, int layerIndex, EchoFrame firstFrame) {
-        EchoPhantomEntity echo = type.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        EchoPhantomEntity echo = type.create(level);
         if (echo == null) return null;
         echo.setFieldId(fieldId);
         echo.setSourcePlayerName(playerName);
         echo.setLayerIndex(layerIndex);
         echo.setHeldItem(firstFrame.heldItem());
-        echo.absSnapTo(firstFrame.x(), firstFrame.y(), firstFrame.z(), firstFrame.yRot(), firstFrame.xRot());
+        echo.moveTo(firstFrame.x(), firstFrame.y(), firstFrame.z(), firstFrame.yRot(), firstFrame.xRot());
         level.addFreshEntity(echo);
         return echo;
     }

@@ -5,16 +5,16 @@ import com.chronofield.core.TargetFilterMode;
 import com.chronofield.registry.ModRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -68,16 +68,16 @@ public class AnchorFilterScreen extends Screen {
             "minecraft:fireball"
     );
 
-    private record Entry(Identifier id, String displayName, String searchKey) {}
+    private record Entry(ResourceLocation id, String displayName, String searchKey) {}
 
     private final ChronoAnchorScreen parent;
     private TargetFilterMode filterMode;
-    private final Set<Identifier> selectedEntities = new LinkedHashSet<>();
+    private final Set<ResourceLocation> selectedEntities = new LinkedHashSet<>();
 
     private final List<Entry> allEntries = new ArrayList<>();
     private final List<Entry> visibleEntries = new ArrayList<>();
     private final Button[] slotButtons = new Button[PAGE_SIZE];
-    private final Identifier[] slotIds = new Identifier[PAGE_SIZE];
+    private final ResourceLocation[] slotIds = new ResourceLocation[PAGE_SIZE];
 
     private EditBox searchBox;
     private String searchQuery = "";
@@ -92,7 +92,7 @@ public class AnchorFilterScreen extends Screen {
     public AnchorFilterScreen(
             ChronoAnchorScreen parent,
             TargetFilterMode initialMode,
-            Collection<Identifier> initialEntities
+            Collection<ResourceLocation> initialEntities
     ) {
         super(Component.translatable("screen.chronofield.anchor_filter"));
         this.parent = parent;
@@ -103,12 +103,12 @@ public class AnchorFilterScreen extends Screen {
 
     private void buildAllEntries() {
         allEntries.clear();
-        Set<Identifier> nearbyTypes = new LinkedHashSet<>();
+        Set<ResourceLocation> nearbyTypes = new LinkedHashSet<>();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && mc.player != null) {
             for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(32.0))) {
                 EntityType<?> t = e.getType();
-                if (t != EntityTypes.PLAYER && t != ModRegistry.ECHO_PHANTOM_ENTITY) {
+                if (t != EntityType.PLAYER && t != ModRegistry.ECHO_PHANTOM_ENTITY) {
                     nearbyTypes.add(BuiltInRegistries.ENTITY_TYPE.getKey(t));
                 }
             }
@@ -119,9 +119,9 @@ public class AnchorFilterScreen extends Screen {
         List<Entry> commonList = new ArrayList<>();
         List<Entry> restList = new ArrayList<>();
 
-        for (Identifier id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
-            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
-            if (type == null || type == EntityTypes.PLAYER || type == ModRegistry.ECHO_PHANTOM_ENTITY) {
+        for (ResourceLocation id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
+            if (type == null || type == EntityType.PLAYER || type == ModRegistry.ECHO_PHANTOM_ENTITY) {
                 continue;
             }
             String display = type.getDescription().getString();
@@ -242,7 +242,7 @@ public class AnchorFilterScreen extends Screen {
     }
 
     private void onSlotClicked(int slot) {
-        Identifier id = slotIds[slot];
+        ResourceLocation id = slotIds[slot];
         if (id == null) return;
 
         if (selectedEntities.contains(id)) {
@@ -293,7 +293,7 @@ public class AnchorFilterScreen extends Screen {
                 Entry entry = visibleEntries.get(dataIdx);
                 slotIds[i] = entry.id;
                 boolean selected = selectedEntities.contains(entry.id);
-                btn.setVisible(true);
+                btn.visible = true;
                 btn.active = true;
                 String shortName = trimLabel(entry.displayName, 17);
                 if (selected) {
@@ -305,7 +305,7 @@ public class AnchorFilterScreen extends Screen {
                 }
             } else {
                 slotIds[i] = null;
-                btn.setVisible(false);
+                btn.visible = false;
                 btn.active = false;
             }
         }
@@ -343,11 +343,11 @@ public class AnchorFilterScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreenAndShow(parent);
+        Minecraft.getInstance().setScreen(parent);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         int cx = this.width / 2;
         int top = Math.max(4, (this.height - PANEL_H) / 2);
         int panelL = cx - PANEL_W / 2;
@@ -355,18 +355,18 @@ public class AnchorFilterScreen extends Screen {
         int panelB = top + PANEL_H;
 
         graphics.fill(panelL, top, panelR, panelB, 0xE00B1220);
-        graphics.outline(panelL, top, PANEL_W, PANEL_H, 0xFF38BDF8);
+        graphics.renderOutline(panelL, top, PANEL_W, PANEL_H, 0xFF38BDF8);
 
-        graphics.centeredText(this.font, this.title, cx, top + 6, 0xFF38BDF8);
+        graphics.drawCenteredString(this.font, this.title, cx, top + 6, 0xFF38BDF8);
         Component hint = switch (filterMode) {
             case ALL -> Component.translatable("gui.chronofield.filter_hint.all");
             case WHITELIST -> Component.translatable("gui.chronofield.filter_hint.whitelist");
             case BLACKLIST -> Component.translatable("gui.chronofield.filter_hint.blacklist");
             case HOSTILES -> Component.translatable("gui.chronofield.filter_hint.hostiles");
         };
-        graphics.centeredText(this.font, hint, cx, top + 17, 0xFF94A3B8);
+        graphics.drawCenteredString(this.font, hint, cx, top + 17, 0xFF94A3B8);
 
-        super.extractRenderState(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

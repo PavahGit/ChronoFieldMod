@@ -18,12 +18,20 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /** Holds another version of the area around it and swaps the world with it on a redstone pulse. */
+import com.mojang.serialization.MapCodec;
+
 public class EraShifterBlock extends BaseEntityBlock {
+    public static final MapCodec<EraShifterBlock> CODEC = simpleCodec(EraShifterBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     public EraShifterBlock(Properties properties) {
@@ -68,11 +76,20 @@ public class EraShifterBlock extends BaseEntityBlock {
 
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                                   @Nullable Orientation orientation, boolean movedByPiston) {
+                                   BlockPos neighborPos, boolean movedByPiston) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         boolean signal = level.hasNeighborSignal(pos);
         if (signal == state.getValue(POWERED)) return;
         level.setBlock(pos, state.setValue(POWERED, signal), Block.UPDATE_CLIENTS);
         if (signal && level.getBlockEntity(pos) instanceof EraShifterBlockEntity shifter) shifter.shift(serverLevel);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel
+                && level.getBlockEntity(pos) instanceof EraShifterBlockEntity shifter) {
+            shifter.onRemoved(serverLevel);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

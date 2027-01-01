@@ -30,7 +30,16 @@ import org.jetbrains.annotations.Nullable;
  * over and over. Right-click: idle -> recording -> playing -> idle. Sneak + right-click while idle plays the
  * last recording again. It lives in time like everything else: in a 2x field it plays twice as fast.
  */
+import com.mojang.serialization.MapCodec;
+
 public class ChronoRecorderBlock extends BaseEntityBlock {
+    public static final MapCodec<ChronoRecorderBlock> CODEC = simpleCodec(ChronoRecorderBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     /** Points from the output side to the input side, like a repeater. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty MODE = IntegerProperty.create("mode", 0, 2);
@@ -85,7 +94,7 @@ public class ChronoRecorderBlock extends BaseEntityBlock {
             if (!serverLevel.mayInteract(player, pos)) return InteractionResult.PASS;
             if (level.getBlockEntity(pos) instanceof ChronoRecorderBlockEntity recorder) {
                 String key = recorder.cycle(serverLevel, state, player.isShiftKeyDown());
-                player.sendOverlayMessage(Component.translatable(key, recorder.lengthTicks() / 20.0));
+                player.displayClientMessage(Component.translatable(key, recorder.lengthTicks() / 20.0), true);
             }
         }
         return InteractionResult.SUCCESS;
@@ -111,12 +120,13 @@ public class ChronoRecorderBlock extends BaseEntityBlock {
         Direction facing = state.getValue(FACING);
         BlockPos front = pos.relative(facing.getOpposite());
         Block block = state.getBlock();
-        level.neighborChanged(front, block, null);
-        level.updateNeighborsAtExceptFromFacing(front, block, facing, null);
+        level.neighborChanged(front, block, pos);
+        level.updateNeighborsAtExceptFromFacing(front, block, facing);
     }
 
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        if (!movedByPiston) updateFront(level, pos, state);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !movedByPiston) updateFront(level, pos, state);
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

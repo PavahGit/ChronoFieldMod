@@ -7,10 +7,18 @@
     "CCC"
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "R": "minecraft:redstone",
-    "P": "minecraft:stone_pressure_plate",
-    "C": "minecraft:copper_ingot"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "P": {
+      "item": "minecraft:stone_pressure_plate"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    }
   },
   "result": {
     "id": "chronofield:chrono_rune",

@@ -17,22 +17,20 @@ import com.chronofield.registry.ModRegistry;
 import com.chronofield.watch.PocketWatchRewinder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.SteppedInterpolationTracker;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -45,7 +43,6 @@ import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -68,8 +65,8 @@ public final class TemporalTickScheduler {
     private static final ThreadLocal<Boolean> IN_TICK_DEFERRAL = ThreadLocal.withInitial(() -> false);
     private record PendingPlacement(UUID playerId, BlockPos targetPos, ItemStack refund, boolean consumed) {}
     private static final ThreadLocal<PendingPlacement> PENDING_PLACEMENT = new ThreadLocal<>();
-    private static final Identifier TEMPORAL_ACCEL_ATTACK_ID = ModRegistry.id("temporal_accel_attack");
-    private static final Identifier TEMPORAL_ACCEL_BREAK_ID = ModRegistry.id("temporal_accel_break");
+    private static final ResourceLocation TEMPORAL_ACCEL_ATTACK_ID = ModRegistry.id("temporal_accel_attack");
+    private static final ResourceLocation TEMPORAL_ACCEL_BREAK_ID = ModRegistry.id("temporal_accel_break");
 
     /**
      * Optional client-side hook registered by ChronoFieldClient to evaluate BlockEntity ticks on ClientLevel
@@ -99,7 +96,7 @@ public final class TemporalTickScheduler {
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
         if (manager == null || !manager.hasAnyActiveEffect()) return 1;
         if (entity instanceof EchoPhantomEntity) return 1;
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return 1;
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return 1;
 
         // Single-entity local stasis from Phase Caliper
         if (manager.isEntityInLocalStasis(entity.getUUID())) {
@@ -158,7 +155,7 @@ public final class TemporalTickScheduler {
                     manager.releaseStasisPlayer(sp.getUUID());
                     updatePlayerAccelerationAttributes(sp, effectiveScale);
                     if (!sp.isPassenger() && Math.abs(effectiveScale - 1.0) > 0.01 && sp.connection != null) {
-                        sp.connection.resetFlyingTicks();
+                        // resetFlyingTicks not needed in 1.21.1
                     }
                 }
             }
@@ -218,7 +215,7 @@ public final class TemporalTickScheduler {
     public static boolean freezeAtStasisEdge(ServerLevel level, Entity entity, StasisEdge.Flight flight) {
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
         if (manager == null || !manager.hasOperationalStasis()) return false;
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
         if (ModEnchantments.hasTemporalProtection(entity)) return false;
 
         Vec3 stopPos = StasisEdge.stopPosition(entity, flight, (e, from, move) -> {
@@ -280,7 +277,7 @@ public final class TemporalTickScheduler {
                 brk.addOrUpdateTransientModifier(new AttributeModifier(
                         TEMPORAL_ACCEL_BREAK_ID, bonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
-            ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(player.level());
+            ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(player.serverLevel());
             if (mgr != null) mgr.markPlayerAccelerated(player.getUUID());
         } else {
             clearPlayerAccelerationAttributes(player);
@@ -296,7 +293,7 @@ public final class TemporalTickScheduler {
         if (brk != null && brk.hasModifier(TEMPORAL_ACCEL_BREAK_ID)) {
             brk.removeModifier(TEMPORAL_ACCEL_BREAK_ID);
         }
-        ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(player.level());
+        ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(player.serverLevel());
         if (mgr != null) mgr.unmarkPlayerAccelerated(player.getUUID());
     }
 
@@ -314,9 +311,8 @@ public final class TemporalTickScheduler {
             return;
         }
         player.setDeltaMovement(Vec3.ZERO);
-        player.fallDistance = 0.0;
+        player.fallDistance = 0.0f;
         if (player.connection != null) {
-            player.connection.resetFlyingTicks();
             boolean moved = player.position().distanceToSqr(locked.pos()) > 0.01;
             if (moved || turned) {
                 player.connection.teleport(locked.pos().x, locked.pos().y, locked.pos().z, locked.yRot(), locked.xRot());
@@ -340,11 +336,6 @@ public final class TemporalTickScheduler {
                 ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(level);
                 if (mgr != null && mgr.getPhaseShiftPhysics().isLockedInStasis(entity.getUUID())) break;
                 level.tickNonPassenger(entity);
-            }
-            // Record a per-real-tick waypoint in SteppedInterpolationTracker for accelerated mobs so
-            // multi-tick server packets reproduce curves/jumps smoothly on the client at 2x..4x speed!
-            if (!entity.isRemoved() && entity.getInterpolation().interpolationTracker() instanceof SteppedInterpolationTracker) {
-                entity.syncPosition = true;
             }
         } finally {
             if (primaryField != null) primaryField.addNanosSpent(System.nanoTime() - start);
@@ -469,7 +460,7 @@ public final class TemporalTickScheduler {
      */
     public static boolean chunkHasFields(ServerLevel level, LevelChunk chunk) {
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
-        return manager != null && manager.getSpatialIndex().hasFieldsInChunk(chunk.getPos().x(), chunk.getPos().z());
+        return manager != null && manager.getSpatialIndex().hasFieldsInChunk(chunk.getPos().x, chunk.getPos().z);
     }
 
     /**
@@ -567,9 +558,7 @@ public final class TemporalTickScheduler {
                 BlockEntity newBe = level.getBlockEntity(pos);
                 if (newBe != null) {
                     try {
-                        TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-                        newBe.saveWithFullMetadata(out);
-                        newBeNbt = out.buildResult();
+                        newBeNbt = newBe.saveWithFullMetadata(level.registryAccess());
                     } catch (Exception ignored) {
                     }
                 }

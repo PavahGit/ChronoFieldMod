@@ -7,9 +7,15 @@
     "S  "
   ],
   "key": {
-    "C": "minecraft:clock",
-    "A": "minecraft:amethyst_shard",
-    "S": "minecraft:stick"
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
   },
   "result": {
     "id": "chronofield:recall_rod",
