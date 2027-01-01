@@ -447,6 +447,6 @@ public class ChronoFieldMod implements ModInitializer {
             ModNetworking.clearRateLimits();
         });
 
-        LOGGER.info("ChronoField initialized for Minecraft 26.4 (Fabric).");
+        LOGGER.info("ChronoField initialized for Minecraft 26.4.1 (Fabric).");
     }
 }
