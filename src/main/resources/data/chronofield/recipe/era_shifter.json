@@ -7,10 +7,18 @@
     "OCO"
   ],
   "key": {
-    "O": "minecraft:obsidian",
-    "C": "minecraft:clock",
-    "A": "minecraft:amethyst_block",
-    "E": "minecraft:ender_eye"
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
+    }
   },
   "result": {
     "id": "chronofield:era_shifter",

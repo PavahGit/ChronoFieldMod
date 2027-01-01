@@ -40,12 +40,10 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -156,11 +154,11 @@ public class ChronophageEntity extends Monster {
 
         // Player primary focus, then HurtByTarget, then Wither-style aggression against any living entity in field
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(
-                this, Player.class, 4, false, false, this::isValidFieldTarget));
+                this, Player.class, 4, false, false, target -> this.level() instanceof ServerLevel sl && isValidFieldTarget(target, sl)));
         targetSelector.addGoal(2, new HurtByTargetGoal(this));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(
                 this, LivingEntity.class, 4, false, false,
-                (target, sl) -> !(target instanceof Player) && isValidFieldTarget(target, sl)));
+                target -> !(target instanceof Player) && this.level() instanceof ServerLevel sl && isValidFieldTarget(target, sl)));
     }
 
     public void setAnchor(@Nullable BlockPos anchor) {
@@ -235,25 +233,25 @@ public class ChronophageEntity extends Monster {
     }
 
     @Override
-    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+    public boolean isInvulnerableTo(DamageSource source) {
         if (isFrozenInStasis() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return true;
         }
-        return super.isInvulnerableTo(level, source);
+        return super.isInvulnerableTo(source);
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+    public boolean hurt(DamageSource source, float amount) {
         if (isFrozenInStasis() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
-        return super.hurtServer(level, source, amount);
+        return super.hurt(source, amount);
     }
 
     @Override
-    public void knockback(double strength, double x, double z, DamageSource source, float damage, boolean applyResistance) {
+    public void knockback(double strength, double x, double z) {
         if (isFrozenInStasis()) return;
-        super.knockback(strength, x, z, source, damage, applyResistance);
+        super.knockback(strength, x, z);
     }
 
     @Override
@@ -305,10 +303,10 @@ public class ChronophageEntity extends Monster {
     }
 
     @Override
-    public boolean doHurtTarget(ServerLevel level, Entity target) {
+    public boolean doHurtTarget(Entity target) {
         if (isFrozenInStasis()) return false;
-        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
-        return super.doHurtTarget(level, target);
+        this.swing(InteractionHand.MAIN_HAND, true);
+        return super.doHurtTarget(target);
     }
 
     private void lockFrozenPose() {
@@ -360,13 +358,6 @@ public class ChronophageEntity extends Monster {
 
         if (!(level() instanceof ServerLevel serverLevel)) {
             if (isFrozenInStasis()) {
-                if (getInterpolation().hasActiveInterpolation()) {
-                    var target = getInterpolation().target();
-                    setPos(target.position());
-                    setYRot(target.yRot());
-                    setXRot(target.xRot());
-                    getInterpolation().cancel();
-                }
                 lockFrozenPose();
                 return;
             }
@@ -386,14 +377,14 @@ public class ChronophageEntity extends Monster {
                 this.entityData.set(DATA_FROZEN_AGE, (float) this.tickCount);
                 this.entityData.set(DATA_FROZEN_WALK_POS, this.walkAnimation.position());
                 this.entityData.set(DATA_FROZEN_WALK_SPEED, this.walkAnimation.speed());
-                this.entityData.set(DATA_FROZEN_SWING, getSwingAnimation(0.0f));
+                this.entityData.set(DATA_FROZEN_SWING, getAttackAnim(0.0f));
                 setFrozenInStasis(true);
             }
             setNoGravity(true);
             setTarget(null);
             getNavigation().stop();
             lockFrozenPose();
-            if (this.getY() < serverLevel.getMinY() - 64) {
+            if (this.getY() < serverLevel.getMinBuildHeight() - 64) {
                 this.onBelowWorld();
             }
             if (serverLevel.getGameTime() % 8L == 0L) {
@@ -579,7 +570,7 @@ public class ChronophageEntity extends Monster {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         if (anchor != null) output.putLong("Anchor", anchor.asLong());
         if (boundFieldId != null) output.putString("BoundFieldId", boundFieldId);
@@ -593,17 +584,18 @@ public class ChronophageEntity extends Monster {
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        anchor = input.getLong("Anchor").map(BlockPos::of).orElse(null);
-        boundFieldId = input.getString("BoundFieldId").filter(s -> !s.isEmpty()).orElse(null);
-        boolean frozen = input.getBooleanOr("FrozenStasis", false);
+        anchor = input.contains("Anchor") ? BlockPos.of(input.getLong("Anchor")) : null;
+        String bid = input.getString("BoundFieldId");
+        boundFieldId = bid.isEmpty() ? null : bid;
+        boolean frozen = input.getBoolean("FrozenStasis");
         setFrozenInStasis(frozen);
         if (frozen) {
-            this.entityData.set(DATA_FROZEN_AGE, input.getFloatOr("FrozenAge", 0.0f));
-            this.entityData.set(DATA_FROZEN_WALK_POS, input.getFloatOr("FrozenWalkPos", 0.0f));
-            this.entityData.set(DATA_FROZEN_WALK_SPEED, input.getFloatOr("FrozenWalkSpeed", 0.0f));
-            this.entityData.set(DATA_FROZEN_SWING, input.getFloatOr("FrozenSwing", 0.0f));
+            this.entityData.set(DATA_FROZEN_AGE, input.getFloat("FrozenAge"));
+            this.entityData.set(DATA_FROZEN_WALK_POS, input.getFloat("FrozenWalkPos"));
+            this.entityData.set(DATA_FROZEN_WALK_SPEED, input.getFloat("FrozenWalkSpeed"));
+            this.entityData.set(DATA_FROZEN_SWING, input.getFloat("FrozenSwing"));
         }
     }
 

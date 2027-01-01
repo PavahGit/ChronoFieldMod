@@ -88,7 +88,7 @@ public final class PocketWatchRewinder {
                 continue;
             }
             History history = HISTORIES.computeIfAbsent(player.getUUID(), id -> new History());
-            ResourceKey<Level> dimension = player.level().dimension();
+            ResourceKey<Level> dimension = player.serverLevel().dimension();
             if (history.dimension != dimension || history.player != player) {
                 history.reset();
                 ParadoxTwins.forgetActsFrom(player.getUUID(), 0);
@@ -96,9 +96,9 @@ public final class PocketWatchRewinder {
                 history.player = player;
             }
             if (history.graceTicks > 0) history.graceTicks--;
-            if (history.bookmark != null && player.level().getGameTime() >= history.bookmark.expiresAtTick()) {
+            if (history.bookmark != null && player.serverLevel().getGameTime() >= history.bookmark.expiresAtTick()) {
                 history.bookmark = null;
-                player.sendOverlayMessage(Component.translatable("message.chronofield.watch_bookmark_expired"));
+                player.displayClientMessage(Component.translatable("message.chronofield.watch_bookmark_expired"), true);
             }
             if (history.rewindLength > 0) {
                 stepBack(player, history);
@@ -128,7 +128,7 @@ public final class PocketWatchRewinder {
     /** Sequence number for a block action happening now, or -1 if it should not be remembered. */
     static long nextSequence(ServerPlayer player) {
         History history = HISTORIES.get(player.getUUID());
-        if (history == null || history.rewindLength > 0 || history.dimension != player.level().dimension()) return -1;
+        if (history == null || history.rewindLength > 0 || history.dimension != player.serverLevel().dimension()) return -1;
         return history.timeline.totalRecorded();
     }
 
@@ -160,7 +160,7 @@ public final class PocketWatchRewinder {
     static Recent recent(ServerPlayer player, int ticks) {
         History history = HISTORIES.get(player.getUUID());
         if (history == null || history.rewindLength > 0 || history.player != player
-                || history.dimension != player.level().dimension()
+                || history.dimension != player.serverLevel().dimension()
                 || history.timeline.rewindTicks(ticks, ticks) < ticks) {
             return null;
         }
@@ -207,7 +207,7 @@ public final class PocketWatchRewinder {
         if (!player.isAlive() || player.isSpectator()) {
             return BookmarkResult.ALREADY_REWINDING;
         }
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         History history = HISTORIES.computeIfAbsent(player.getUUID(), id -> new History());
         ResourceKey<Level> dim = level.dimension();
         if (history.dimension != dim || history.player != player) {
@@ -233,11 +233,10 @@ public final class PocketWatchRewinder {
 
             Vec3 dest = freeSpot(level, player, new Vec3(existing.x(), existing.y(), existing.z()));
             if (player.connection != null) {
-                player.connection.resetFlyingTicks();
                 player.connection.teleport(dest.x, dest.y, dest.z, existing.yRot(), existing.xRot());
             }
             player.setDeltaMovement(Vec3.ZERO);
-            player.fallDistance = 0.0;
+            player.fallDistance = 0.0f;
             player.setHealth(Math.max(1.0f, Math.min(player.getMaxHealth(), existing.health())));
             player.getFoodData().setFoodLevel(existing.food());
             player.getFoodData().setSaturation(existing.saturation());
@@ -318,7 +317,7 @@ public final class PocketWatchRewinder {
     private static Result start(ServerPlayer player, int limit, int minimum, int speed, boolean savingFromDeath) {
         if ((!savingFromDeath && !player.isAlive()) || player.isSpectator()) return Result.NO_HISTORY;
         History history = HISTORIES.get(player.getUUID());
-        if (history == null || history.player != player || history.dimension != player.level().dimension()) return Result.NO_HISTORY;
+        if (history == null || history.player != player || history.dimension != player.serverLevel().dimension()) return Result.NO_HISTORY;
         if (history.rewindLength > 0) return Result.ALREADY_REWINDING;
         int ticks = history.timeline.rewindTicks(limit, minimum);
         if (ticks == 0) return Result.NO_HISTORY;
@@ -336,7 +335,7 @@ public final class PocketWatchRewinder {
         player.stopFallFlying();
         com.chronofield.feature.RewindMarks.forget(player);
         com.chronofield.feature.TimeBuffers.clearOnRewind(player);
-        sound(player.level(), player.position());
+        sound(player.serverLevel(), player.position());
         return Result.STARTED;
     }
 
@@ -354,24 +353,23 @@ public final class PocketWatchRewinder {
         Vec3 target = new Vec3(timeline.x(slot), timeline.y(slot), timeline.z(slot));
         boolean finished = history.rewound >= history.rewindLength;
         if (finished) {
-            target = freeSpot(player.level(), player, target);
+            target = freeSpot(player.serverLevel(), player, target);
         }
 
         if (player.connection != null) {
-            player.connection.resetFlyingTicks();
             player.connection.teleport(target.x, target.y, target.z, timeline.yRot(slot), timeline.xRot(slot));
         }
         player.setDeltaMovement(Vec3.ZERO);
-        player.fallDistance = 0.0;
+        player.fallDistance = 0.0f;
         player.setHealth(Math.max(1.0f, Math.min(player.getMaxHealth(), timeline.health(slot))));
         player.getFoodData().setFoodLevel(timeline.food(slot));
         player.getFoodData().setSaturation(timeline.saturation(slot));
         player.setAirSupply(timeline.air(slot));
         player.setRemainingFireTicks(timeline.fire(slot));
-        player.level().sendParticles(ParticleTypes.REVERSE_PORTAL, target.x, target.y + 1.0, target.z, 4, 0.2, 0.5, 0.2, 0.01);
+        player.serverLevel().sendParticles(ParticleTypes.REVERSE_PORTAL, target.x, target.y + 1.0, target.z, 4, 0.2, 0.5, 0.2, 0.01);
 
         if (finished) {
-            sound(player.level(), target);
+            sound(player.serverLevel(), target);
             // The rewound samples never happened; what came before them is still good history
             timeline.truncate(history.rewound);
             ParadoxTwins.forgetActsFrom(player.getUUID(), timeline.totalRecorded());

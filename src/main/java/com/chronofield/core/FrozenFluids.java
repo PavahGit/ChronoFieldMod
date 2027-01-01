@@ -45,7 +45,7 @@ public final class FrozenFluids {
     public static VoxelShape withFrozenSurface(BlockState state, BlockGetter getter, BlockPos pos,
                                                CollisionContext context, VoxelShape shape) {
         FluidState fluid = state.getFluidState();
-        if (fluid.isEmpty() || !(context instanceof EntityCollisionContext entityContext) || entityContext.isPlacement()) {
+        if (fluid.isEmpty() || !(context instanceof EntityCollisionContext entityContext)) {
             return shape;
         }
         Entity entity = entityContext.getEntity();
@@ -79,6 +79,17 @@ public final class FrozenFluids {
         if (level.isClientSide() ? !clientStasis : !ChronoFieldManager.anyOperationalStasis()) return false;
         double surface = pos.getY() + fluid.getHeight(level, pos);
         return Math.min(from.y, to.y) >= surface - SURFACE_EPSILON && isFrozenAt(level, pos);
+    }
+
+    /** Whether the entity is resting on top of a frozen fluid surface. */
+    public static boolean isStandingOnFrozenFluid(Entity entity) {
+        Level level = entity.level();
+        if (level.isClientSide() ? !clientStasis : !ChronoFieldManager.anyOperationalStasis()) return false;
+        BlockPos pos = BlockPos.containing(entity.getX(), entity.getY() - 0.05, entity.getZ());
+        FluidState fluid = level.getFluidState(pos);
+        if (fluid.isEmpty()) return false;
+        double surface = pos.getY() + fluid.getHeight(level, pos);
+        return entity.getY() >= surface - 0.15 && isFrozenAt(level, pos);
     }
 
     /** Whether the fluid at this block is held by a Stasis field. */

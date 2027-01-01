@@ -2,7 +2,7 @@ package com.chronofield.client.mixin;
 
 import com.chronofield.client.ClientFieldCache;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleGroup;
+import net.minecraft.client.particle.ParticleEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Preserves pre-burst (xo, yo, zo) during acceleration (> 1.0x) so accelerated particles glide
  * smoothly at 60/144+ FPS without skipping intermediate frames.
  */
-@Mixin(ParticleGroup.class)
+@Mixin(ParticleEngine.class)
 public abstract class ParticleGroupMixin {
     @Unique
     private record StartPos(double x, double y, double z) {}

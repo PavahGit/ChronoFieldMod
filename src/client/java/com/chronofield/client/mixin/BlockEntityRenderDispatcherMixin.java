@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  */
 @Mixin(BlockEntityRenderDispatcher.class)
 public abstract class BlockEntityRenderDispatcherMixin {
-    @ModifyVariable(method = "tryExtractRenderState", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    @ModifyVariable(method = "render(Lnet/minecraft/world/level/block/entity/BlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private float chronofield$modifyBlockEntityPartialTick(float partialTick, BlockEntity blockEntity) {
         if (!ClientFieldCache.hasAnyFields()
                 || blockEntity == null

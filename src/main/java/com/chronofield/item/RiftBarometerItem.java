@@ -7,14 +7,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Rift Barometer: passive read-only forecast instrument.
@@ -28,8 +28,9 @@ public class RiftBarometerItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide()) return InteractionResult.PASS;
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack chronofield$handStack = player.getItemInHand(hand);
+        if (level.isClientSide()) return InteractionResultHolder.pass(chronofield$handStack);
         ServerLevel serverLevel = (ServerLevel) level;
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(serverLevel);
         boolean insideAnchor = false;
@@ -49,16 +50,15 @@ public class RiftBarometerItem extends Item {
             }
         }
         if (!insideAnchor) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.barometer_no_anchor"));
-            return InteractionResult.CONSUME;
+            player.displayClientMessage(Component.translatable("message.chronofield.barometer_no_anchor"), true);
+            return InteractionResultHolder.consume(chronofield$handStack);
         }
-        return InteractionResult.PASS;
+        return InteractionResultHolder.pass(chronofield$handStack);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay,
-                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.rift_barometer.desc1").withStyle(ChatFormatting.LIGHT_PURPLE));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.rift_barometer.desc2").withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.rift_barometer.desc1").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.rift_barometer.desc2").withStyle(ChatFormatting.GRAY));
     }
 }

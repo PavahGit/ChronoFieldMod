@@ -7,9 +7,15 @@
     "A A"
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "C": "minecraft:clock",
-    "P": "minecraft:ender_pearl"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "P": {
+      "item": "minecraft:ender_pearl"
+    }
   },
   "result": {
     "id": "chronofield:return_pearl",

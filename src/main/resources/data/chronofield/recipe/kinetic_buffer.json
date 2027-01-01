@@ -7,11 +7,21 @@
     "CRC"
   ],
   "key": {
-    "C": "minecraft:copper_ingot",
-    "A": "minecraft:amethyst_shard",
-    "I": "minecraft:iron_ingot",
-    "P": "minecraft:piston",
-    "R": "minecraft:redstone"
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "id": "chronofield:kinetic_buffer",

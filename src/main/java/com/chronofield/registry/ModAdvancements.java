@@ -2,7 +2,7 @@ package com.chronofield.registry;
 
 import com.chronofield.ChronoFieldMod;
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -25,7 +25,7 @@ public final class ModAdvancements {
 
     public static void award(ServerPlayer player, String name) {
         AdvancementHolder holder = player.level().getServer().getAdvancements()
-                .get(Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, name));
+                .get(ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, name));
         if (holder != null) player.getAdvancements().award(holder, "done");
     }
 

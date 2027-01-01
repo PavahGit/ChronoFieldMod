@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "chronofield:paradox_mirror"
+        "recipe": "chronofield:paradox_mirror"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

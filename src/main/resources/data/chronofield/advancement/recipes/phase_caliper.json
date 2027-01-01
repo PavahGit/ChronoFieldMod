@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "chronofield:phase_caliper"
+        "recipe": "chronofield:phase_caliper"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

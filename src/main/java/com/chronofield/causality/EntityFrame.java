@@ -3,11 +3,10 @@ package com.chronofield.causality;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -15,13 +14,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,7 +76,7 @@ public final class EntityFrame {
     }
 
     private final UUID entityId;
-    private final Identifier entityTypeId;
+    private final ResourceLocation entityTypeId;
     private final long fx, fy, fz;
     private final short fYaw, fPitch, fHeadYaw, fBodyYaw;
     private final int fvx, fvy, fvz;
@@ -106,7 +104,7 @@ public final class EntityFrame {
 
     private EntityFrame(
             UUID entityId,
-            Identifier entityTypeId,
+            ResourceLocation entityTypeId,
             long fx, long fy, long fz,
             short fYaw, short fPitch, short fHeadYaw, short fBodyYaw,
             int fvx, int fvy, int fvz,
@@ -212,13 +210,12 @@ public final class EntityFrame {
             if (living instanceof Mob mob && mob.isAggressive()) {
                 flags |= ANIM_FLAG_AGGRESSIVE;
             }
-            if (living.isSwinging()) {
+            if (living.swinging) {
                 flags |= ANIM_FLAG_SWINGING;
-                var desc = living.getCurrentSwing();
-                if (desc != null && desc.hand() == InteractionHand.OFF_HAND) {
+                if (living.swingingArm == InteractionHand.OFF_HAND) {
                     flags |= ANIM_FLAG_SWING_OFFHAND;
                 }
-                swingProgress = (byte) Math.clamp(Math.round(living.getSwingAnimation(1.0f) * 100.0f), 0, 100);
+                swingProgress = (byte) Math.clamp(Math.round(living.getAttackAnim(1.0f) * 100.0f), 0, 100);
             }
             animFlags = (byte) flags;
 
@@ -227,11 +224,11 @@ public final class EntityFrame {
             }
 
             if (living instanceof ServerPlayer sp) {
-                GameType gm = sp.gameMode();
+                GameType gm = sp.gameMode.getGameModeForPlayer();
                 if (gm != GameType.SPECTATOR) {
                     gameModeId = (byte) gm.getId();
                 }
-                selectedSlot = (byte) Math.clamp(sp.getInventory().getSelectedSlot(), 0, 8);
+                selectedSlot = (byte) Math.clamp(sp.getInventory().selected, 0, 8);
             }
 
             // Capture equipment with zero-allocation reference sharing when unchanged
@@ -298,9 +295,9 @@ public final class EntityFrame {
         CompoundTag nbt = null;
         if (includeFullNbt && entity.level() instanceof ServerLevel serverLevel) {
             try {
-                TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, serverLevel.registryAccess());
-                entity.saveWithoutId(output);
-                nbt = output.buildResult();
+                CompoundTag tag = new CompoundTag();
+                entity.saveWithoutId(tag);
+                nbt = tag;
             } catch (Exception ignored) {
                 nbt = null;
             }
@@ -312,7 +309,7 @@ public final class EntityFrame {
         float wrappedHeadYaw = Mth.wrapDegrees(entity.getYHeadRot());
         float wrappedBodyYaw = Mth.wrapDegrees(bodyYaw);
 
-        Identifier typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         return new EntityFrame(
                 entity.getUUID(),
                 typeId,
@@ -376,7 +373,7 @@ public final class EntityFrame {
         return entityId;
     }
 
-    public Identifier entityTypeId() {
+    public ResourceLocation entityTypeId() {
         return entityTypeId;
     }
 

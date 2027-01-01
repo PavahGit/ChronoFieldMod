@@ -15,9 +15,9 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -90,7 +90,7 @@ public class KineticBufferBlockEntity extends BlockEntity {
 
     public static Vec3 computeLaunchVector(Direction facing, double speed) {
         double clamped = Math.clamp(speed, MIN_STORED_SPEED, MAX_STORED_SPEED);
-        Vec3 out = Vec3.atLowerCornerOf(facing.getUnitVec3i()).scale(clamped);
+        Vec3 out = Vec3.atLowerCornerOf(facing.getNormal()).scale(clamped);
         if (facing.getAxis().isHorizontal()) {
             return new Vec3(out.x, Math.max(0.28, clamped * 0.22), out.z);
         }
@@ -119,7 +119,7 @@ public class KineticBufferBlockEntity extends BlockEntity {
         level.updateNeighbourForOutputSignal(worldPosition, state.getBlock());
         setChanged();
 
-        Vec3 c = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(state.getValue(KineticBufferBlock.FACING).getUnitVec3i()).scale(0.6));
+        Vec3 c = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(state.getValue(KineticBufferBlock.FACING).getNormal()).scale(0.6));
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 10, 0.25, 0.25, 0.25, 0.06);
         level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.85f,
                 (float) (0.75 + (this.storedSpeed / MAX_STORED_SPEED) * 0.7));
@@ -167,14 +167,14 @@ public class KineticBufferBlockEntity extends BlockEntity {
             for (int i = 0; i < candidates.size(); i++) {
                 Entity e = candidates.get(i);
                 if (e instanceof Projectile proj) {
-                    if (proj.typeHolder().is(com.chronofield.core.ChronoFieldTags.IMMUNE_ENTITIES)) continue;
+                    if (proj.getType().builtInRegistryHolder().is(com.chronofield.core.ChronoFieldTags.IMMUNE_ENTITIES)) continue;
                     double speed = speedFromProjectile(proj.getDeltaMovement().length());
                     if (speed > 0.0) {
                         be.chargeFrom(serverLevel, state, speed, proj.getUUID(), OBJ_ARM_GRACE_TICKS);
-                        if (!(proj instanceof net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile)) {
+                        if (!(proj instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile)) {
                             proj.setDeltaMovement(Vec3.ZERO);
-                            proj.needsSync = true;
-                            proj.syncVelocity = true;
+                            proj.hasImpulse = true;
+                            proj.hurtMarked = true;
                         }
                         return;
                     }
@@ -183,8 +183,8 @@ public class KineticBufferBlockEntity extends BlockEntity {
                     if (speed > 0.0) {
                         be.chargeFrom(serverLevel, state, speed, e.getUUID(), OBJ_ARM_GRACE_TICKS);
                         e.setDeltaMovement(Vec3.ZERO);
-                        e.needsSync = true;
-                        e.syncVelocity = true;
+                        e.hasImpulse = true;
+                        e.hurtMarked = true;
                         return;
                     }
                 } else if (e instanceof LivingEntity living && canBeLaunched(living)) {
@@ -239,7 +239,7 @@ public class KineticBufferBlockEntity extends BlockEntity {
         if (!living.isAlive() || living.isSpectator() || living.isPassenger()) return false;
         if (living instanceof net.minecraft.world.entity.decoration.ArmorStand) return false;
         if (living instanceof net.minecraft.world.entity.player.Player p && p.getAbilities().flying) return false;
-        return !living.typeHolder().is(com.chronofield.core.ChronoFieldTags.IMMUNE_ENTITIES);
+        return !living.getType().builtInRegistryHolder().is(com.chronofield.core.ChronoFieldTags.IMMUNE_ENTITIES);
     }
 
     /** Returns captured speed > 0 only for non-walking momentum (fall/jump/dash), 0.0 otherwise. */
@@ -260,7 +260,7 @@ public class KineticBufferBlockEntity extends BlockEntity {
             case DOWN -> vel.y > MIN_UPWARD_SPEED ? Math.clamp(vel.y * 2.2, MIN_STORED_SPEED, MAX_STORED_SPEED) : 0.0;
             // Wall pads: only airborne dash or high incoming speed toward the wall (ignore walking past)
             default -> {
-                Vec3 inward = Vec3.atLowerCornerOf(facing.getOpposite().getUnitVec3i());
+                Vec3 inward = Vec3.atLowerCornerOf(facing.getOpposite().getNormal());
                 double approach = vel.dot(inward);
                 double horiz = Math.hypot(vel.x, vel.z);
                 if (approach > MIN_HORIZONTAL_SPEED || (!living.onGround() && horiz > MIN_HORIZONTAL_SPEED)) {
@@ -288,10 +288,10 @@ public class KineticBufferBlockEntity extends BlockEntity {
 
         target.resetFallDistance();
         target.setDeltaMovement(launchVel);
-        target.needsSync = true;
-        target.syncVelocity = true;
+        target.hasImpulse = true;
+        target.hurtMarked = true;
 
-        Vec3 c = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(facing.getUnitVec3i()).scale(0.65));
+        Vec3 c = Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.65));
         level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 12, 0.25, 0.25, 0.25, 0.08);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 8, 0.2, 0.2, 0.2, 0.12);
         level.playSound(null, worldPosition, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS,
@@ -299,15 +299,15 @@ public class KineticBufferBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putDouble("StoredSpeed", storedSpeed);
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        double loaded = input.getDoubleOr("StoredSpeed", 0.0);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        double loaded = input.getDouble("StoredSpeed");
         this.storedSpeed = (Double.isFinite(loaded) && loaded > 0.0)
                 ? Math.clamp(loaded, MIN_STORED_SPEED, MAX_STORED_SPEED)
                 : 0.0;

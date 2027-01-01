@@ -6,13 +6,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** C2S: new settings for the track of the gate at {@code pos}. */
 public record UpdateGatePayload(BlockPos pos, GateSettings settings, boolean clearRecordings) implements CustomPacketPayload {
 
     public static final Type<UpdateGatePayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "update_gate"));
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "update_gate"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, UpdateGatePayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {

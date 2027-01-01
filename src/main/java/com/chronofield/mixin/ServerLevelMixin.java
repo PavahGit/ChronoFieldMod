@@ -7,14 +7,13 @@ import com.chronofield.core.TemporalTickScheduler;
 import com.chronofield.feature.ChronoGates;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.particles.ExplosionParticleInfo;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelMixin {
@@ -125,24 +125,28 @@ public abstract class ServerLevelMixin {
             method = "tickChunk",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/material/FluidState;randomTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V"
+                    target = "Lnet/minecraft/world/level/material/FluidState;randomTick(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V"
             )
     )
-    private void chronofield$redirectFluidRandomTick(FluidState fluidState, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!this.chronofield$currentChunkHasFields) {
+    private void chronofield$redirectFluidRandomTick(FluidState fluidState, Level level, BlockPos pos, RandomSource random) {
+        if (!this.chronofield$currentChunkHasFields || !(level instanceof ServerLevel serverLevel)) {
             fluidState.randomTick(level, pos, random);
             return;
         }
-        int ticks = TemporalTickScheduler.evaluateRandomTick(level, pos, level.getBlockState(pos));
+        int ticks = TemporalTickScheduler.evaluateRandomTick(serverLevel, pos, serverLevel.getBlockState(pos));
         if (ticks <= 0) return;
         for (int i = 0; i < ticks; i++) {
-            FluidState current = i == 0 ? fluidState : level.getFluidState(pos);
+            FluidState current = i == 0 ? fluidState : serverLevel.getFluidState(pos);
             if (!current.isRandomlyTicking()) break;
-            current.randomTick(level, pos, random);
+            current.randomTick(serverLevel, pos, random);
         }
     }
 
-    @Inject(method = "explode", at = @At("HEAD"), cancellable = true)
+    @Inject(
+            method = "explode(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/Holder;)Lnet/minecraft/world/level/Explosion;",
+            at = @At("HEAD"),
+            cancellable = true
+    )
     private void chronofield$onExplode(
             Entity source,
             DamageSource damageSource,
@@ -153,17 +157,17 @@ public abstract class ServerLevelMixin {
             Level.ExplosionInteraction explosionInteraction,
             ParticleOptions smallParticle,
             ParticleOptions largeParticle,
-            WeightedList<ExplosionParticleInfo> blockParticles,
             Holder<SoundEvent> sound,
-            CallbackInfo ci
+            CallbackInfoReturnable<Explosion> cir
     ) {
         ServerLevel level = (ServerLevel) (Object) this;
         if (ChronoFieldManager.anyOperationalStasis() || FrozenExplosions.hasReplayMask()) {
             boolean isReplay = FrozenExplosions.hasReplayMask();
             FrozenExplosions.Call call = new FrozenExplosions.Call(new Vec3(x, y, z), radius, fire, explosionInteraction,
-                    smallParticle, largeParticle, blockParticles, sound);
+                    smallParticle, largeParticle, sound);
             if (FrozenExplosions.onExplode(level, call)) {
-                ci.cancel();
+                cir.setReturnValue(new Explosion(level, source, damageSource, damageCalculator, x, y, z, radius, fire,
+                        Explosion.BlockInteraction.KEEP, smallParticle, largeParticle, sound));
                 return;
             }
             if (isReplay) return;
@@ -172,7 +176,7 @@ public abstract class ServerLevelMixin {
     }
 
     @Inject(
-            method = "explode",
+            method = "explode(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/Holder;)Lnet/minecraft/world/level/Explosion;",
             at = @At("RETURN")
     )
     private void chronofield$onExplodeReturn(
@@ -185,9 +189,8 @@ public abstract class ServerLevelMixin {
             Level.ExplosionInteraction explosionInteraction,
             ParticleOptions smallParticle,
             ParticleOptions largeParticle,
-            WeightedList<ExplosionParticleInfo> blockParticles,
             Holder<SoundEvent> sound,
-            CallbackInfo ci
+            CallbackInfoReturnable<Explosion> cir
     ) {
         FrozenExplosions.resetContext();
     }

@@ -7,10 +7,18 @@
     "I R"
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "C": "minecraft:compass",
-    "I": "minecraft:copper_ingot",
-    "R": "minecraft:redstone"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "minecraft:compass"
+    },
+    "I": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "id": "chronofield:phase_caliper",

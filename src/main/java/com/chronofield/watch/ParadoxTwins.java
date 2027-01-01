@@ -18,10 +18,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -134,8 +134,8 @@ public final class ParadoxTwins {
         if (TWINS.containsKey(player.getUUID())) return Result.ALREADY_ACTIVE;
         PocketWatchRewinder.Recent path = PocketWatchRewinder.recent(player, TWIN_TICKS);
         if (path == null) return Result.NO_HISTORY;
-        ServerLevel level = player.level();
-        EchoPhantomEntity twin = ModRegistry.ECHO_PHANTOM_ENTITY.create(level, EntitySpawnReason.EVENT);
+        ServerLevel level = player.serverLevel();
+        EchoPhantomEntity twin = ModRegistry.ECHO_PHANTOM_ENTITY.create(level);
         if (twin == null) return Result.NO_HISTORY;
 
         List<Act> acts = new ArrayList<>();
@@ -150,9 +150,9 @@ public final class ParadoxTwins {
             return Result.NO_HISTORY;
         }
         twin.setParadoxTwin(true);
-        twin.setSourcePlayerName(player.getGameProfile().name());
+        twin.setSourcePlayerName(player.getGameProfile().getName());
         twin.setWeapon(firstWeapon(acts, player));
-        twin.absSnapTo(path.x()[0], path.y()[0], path.z()[0], path.yRot()[0], path.xRot()[0]);
+        twin.moveTo(path.x()[0], path.y()[0], path.z()[0], path.yRot()[0], path.xRot()[0]);
         if (!level.addFreshEntity(twin)) {
             return Result.NO_HISTORY;
         }
@@ -179,7 +179,7 @@ public final class ParadoxTwins {
             Twin twin = entry.getValue();
             ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
             ServerLevel level = server.getLevel(twin.dimension);
-            if (owner == null || !owner.isAlive() || owner.isSpectator() || level == null || owner.level() != level || twin.entity.isRemoved()) {
+            if (owner == null || !owner.isAlive() || owner.isSpectator() || level == null || owner.serverLevel() != level || twin.entity.isRemoved()) {
                 twin.entity.discard();
                 it.remove();
                 continue;
@@ -225,13 +225,13 @@ public final class ParadoxTwins {
         DamageSource source = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
                 .getOrThrow(DamageTypes.PLAYER_ATTACK), twin, owner);
         // The twin's blow is its own: it neither waits for the player's last one nor holds up the next
-        int invulnerable = victim.getInvulnerableTime();
+        int invulnerable = victim.invulnerableTime;
         LivingEntityAccessor access = (LivingEntityAccessor) victim;
         float lastHurt = access.chronofield$getLastHurt();
-        victim.setInvulnerableTime(0);
-        boolean hurt = victim.hurtServer(level, source, strike.damage());
+        victim.invulnerableTime = 0;
+        boolean hurt = victim.hurt(source, strike.damage());
         if (victim.isAlive()) {
-            victim.setInvulnerableTime(invulnerable);
+            victim.invulnerableTime = invulnerable;
             access.chronofield$setLastHurt(lastHurt);
         }
         if (!hurt) return;

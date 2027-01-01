@@ -4,22 +4,27 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Foresight Lens: wearable in the helmet slot OR held in mainhand/offhand.
  * Shows predicted projectile trajectories & final impact points, Rewind earliest start ghosts,
  * and Pocket Watch / Time Lock return destinations (including the wearer's own!).
  */
-public class ForesightLensItem extends Item {
+public class ForesightLensItem extends Item implements Equipable {
     public ForesightLensItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public EquipmentSlot getEquipmentSlot() {
+        return EquipmentSlot.HEAD;
     }
 
     public static boolean isActiveFor(@Nullable Player player) {
@@ -30,9 +35,8 @@ public class ForesightLensItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay,
-                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.foresight_lens.desc1").withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.foresight_lens.desc2").withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.foresight_lens.desc1").withStyle(ChatFormatting.AQUA));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.foresight_lens.desc2").withStyle(ChatFormatting.GRAY));
     }
 }

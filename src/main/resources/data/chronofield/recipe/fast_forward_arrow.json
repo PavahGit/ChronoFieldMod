@@ -7,9 +7,15 @@
     "A A"
   ],
   "key": {
-    "A": "minecraft:arrow",
-    "C": "minecraft:clock",
-    "R": "minecraft:redstone"
+    "A": {
+      "item": "minecraft:arrow"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "id": "chronofield:fast_forward_arrow",

@@ -39,7 +39,7 @@ public final class TimeSiphons {
                 || !victim.isAlive() || !(victim.level() instanceof ServerLevel level)) return;
         if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
         if (!ModEnchantments.has(source.getWeaponItem(), ModEnchantments.TIME_SIPHON)) return;
-        if (victim.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES) || ModEnchantments.hasTemporalProtection(victim)) {
+        if (victim.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES) || ModEnchantments.hasTemporalProtection(victim)) {
             return;
         }
 
@@ -56,7 +56,7 @@ public final class TimeSiphons {
                 victim.getBoundingBox().inflate(PROJECTILE_SCAN_RADIUS),
                 p -> !p.isRemoved()
                         && p.getOwner() == victim
-                        && !p.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES));
+                        && !p.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES));
         for (Projectile p : projectiles) {
             manager.applyEntityDilation(p, VICTIM_SCALE, DURATION_TICKS);
         }
@@ -77,7 +77,7 @@ public final class TimeSiphons {
     public static void onProjectileSpawned(ServerLevel level, Projectile projectile) {
         if (SIPHONED_SHOOTERS.isEmpty() || projectile.isRemoved()) return;
         Entity owner = projectile.getOwner();
-        if (owner == null || projectile.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
+        if (owner == null || projectile.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
         long now = level.getServer().getTickCount();
         Long expires = SIPHONED_SHOOTERS.get(owner.getUUID());
         if (expires == null) return;

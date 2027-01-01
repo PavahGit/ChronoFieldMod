@@ -8,14 +8,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Pocket Watch: right-click to play your last 5 seconds backwards, including the blocks you broke or placed.
@@ -26,9 +26,10 @@ public class PocketWatchItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack chronofield$handStack = player.getItemInHand(hand);
         if (!(player instanceof ServerPlayer serverPlayer)) {
-            return InteractionResult.SUCCESS;
+            return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
         }
         ItemStack stack = player.getItemInHand(hand);
         int cooldown = Math.max(0, ChronoFieldConfig.get().pocketWatchCooldownTicks);
@@ -38,19 +39,19 @@ public class PocketWatchItem extends Item {
             switch (PocketWatchRewinder.toggleBookmark(serverPlayer)) {
                 case LOCKED -> {
                     int seconds = Math.max(1, ChronoFieldConfig.get().temporalBookmarkTicks / 20);
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.watch_bookmark_set", seconds));
-                    return InteractionResult.SUCCESS;
+                    player.displayClientMessage(Component.translatable("message.chronofield.watch_bookmark_set", seconds), true);
+                    return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
                 }
                 case RETURNED -> {
                     player.awardStat(Stats.ITEM_USED.get(this));
                     if (!player.isCreative() && cooldown > 0) {
-                        player.getCooldowns().addCooldown(stack, cooldown);
+                        player.getCooldowns().addCooldown(stack.getItem(), cooldown);
                     }
-                    player.sendOverlayMessage(Component.translatable("message.chronofield.watch_bookmark_returned"));
-                    return InteractionResult.SUCCESS;
+                    player.displayClientMessage(Component.translatable("message.chronofield.watch_bookmark_returned"), true);
+                    return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
                 }
                 case ALREADY_REWINDING -> {
-                    return InteractionResult.FAIL;
+                    return InteractionResultHolder.fail(chronofield$handStack);
                 }
             }
         }
@@ -59,22 +60,22 @@ public class PocketWatchItem extends Item {
             case STARTED -> {
                 player.awardStat(Stats.ITEM_USED.get(this));
                 if (!player.isCreative() && cooldown > 0) {
-                    player.getCooldowns().addCooldown(stack, cooldown);
+                    player.getCooldowns().addCooldown(stack.getItem(), cooldown);
                 }
-                return InteractionResult.SUCCESS;
+                return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
             }
-            case NO_HISTORY -> player.sendOverlayMessage(Component.translatable("message.chronofield.watch_no_history"));
+            case NO_HISTORY -> player.displayClientMessage(Component.translatable("message.chronofield.watch_no_history"), true);
             case ALREADY_REWINDING -> {}
         }
-        return InteractionResult.FAIL;
+        return InteractionResultHolder.fail(chronofield$handStack);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay, Consumer<Component> tooltipAdder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
         int cdSecs = Math.max(0, ChronoFieldConfig.get().pocketWatchCooldownTicks) / 20;
         int lockSecs = Math.max(1, ChronoFieldConfig.get().temporalBookmarkTicks / 20);
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.pocket_watch.desc1").withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.pocket_watch.desc2", cdSecs).withStyle(ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.pocket_watch.desc3", lockSecs).withStyle(ChatFormatting.GOLD));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.pocket_watch.desc1").withStyle(ChatFormatting.AQUA));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.pocket_watch.desc2", cdSecs).withStyle(ChatFormatting.GRAY));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.pocket_watch.desc3", lockSecs).withStyle(ChatFormatting.GOLD));
     }
 }

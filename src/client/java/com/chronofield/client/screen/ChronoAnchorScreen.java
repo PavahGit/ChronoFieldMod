@@ -12,7 +12,7 @@ import com.chronofield.network.UpdateAnchorPayload;
 import com.chronofield.registry.ModRegistry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -21,7 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -105,7 +105,7 @@ public class ChronoAnchorScreen extends Screen {
     private boolean ghostWorkers;
     private boolean pendingClearHistory = false;
     private TargetFilterMode filterMode;
-    private final Set<Identifier> filteredEntities = new LinkedHashSet<>();
+    private final Set<ResourceLocation> filteredEntities = new LinkedHashSet<>();
     private int redstoneMode;
     private boolean active;
     private int loopDurationTicks;
@@ -374,7 +374,7 @@ public class ChronoAnchorScreen extends Screen {
 
         addRenderableWidget(Button.builder(
                 Component.translatable("gui.chronofield.mobs", filteredEntities.size()),
-                b -> Minecraft.getInstance().setScreenAndShow(
+                b -> Minecraft.getInstance().setScreen(
                         new AnchorFilterScreen(this, filterMode, filteredEntities)
                 )
         ).bounds(colL + 250, row, contentW - 250, btnH).build());
@@ -774,7 +774,7 @@ public class ChronoAnchorScreen extends Screen {
         return Component.translatable("gui.chronofield.loop_state.idle");
     }
 
-    public void applyTargetFilter(TargetFilterMode newMode, Collection<Identifier> newEntities) {
+    public void applyTargetFilter(TargetFilterMode newMode, Collection<ResourceLocation> newEntities) {
         this.filterMode = newMode;
         this.filteredEntities.clear();
         this.filteredEntities.addAll(newEntities);
@@ -833,7 +833,7 @@ public class ChronoAnchorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         int cx = this.width / 2;
         int top = Math.max(4, (this.height - PANEL_H) / 2);
         int panelL = cx - PANEL_W / 2;
@@ -844,10 +844,10 @@ public class ChronoAnchorScreen extends Screen {
 
         // Outer panel background & accent border
         graphics.fill(panelL, top, panelR, panelB, 0xDC0B1220);
-        graphics.outline(panelL, top, PANEL_W, PANEL_H, 0xFF38BDF8);
+        graphics.renderOutline(panelL, top, PANEL_W, PANEL_H, 0xFF38BDF8);
 
         // Header
-        graphics.centeredText(this.font, this.title, cx, top + 6, 0xFF38BDF8);
+        graphics.drawCenteredString(this.font, this.title, cx, top + 6, 0xFF38BDF8);
         Component fluxText = creativeMode
                 ? Component.translatable("gui.chronofield.subtitle_flux_inf")
                 : Component.literal(String.format(Locale.ROOT, "%.0f/%.0f", fluxCurrent, fluxMax));
@@ -861,7 +861,7 @@ public class ChronoAnchorScreen extends Screen {
         if (!"IDLE".equals(loopState)) {
             subtitle.append(Component.translatable("gui.chronofield.subtitle_loop", loopStateLabel(loopState)));
         }
-        graphics.centeredText(this.font, subtitle, cx, top + 17, 0xFF94A3B8);
+        graphics.drawCenteredString(this.font, subtitle, cx, top + 17, 0xFF94A3B8);
 
         // Divider below tab bar + active tab highlight strip
         int tabBottom = top + 50;
@@ -877,7 +877,7 @@ public class ChronoAnchorScreen extends Screen {
         int infoY = top + 168;
         if (this.currentTab == Tab.GENERAL) {
             if (this.mode != TimeMode.PULSE) {
-                graphics.centeredText(this.font, Component.translatable("gui.chronofield.general_hint"), cx, top + 176, 0xFF64748B);
+                graphics.drawCenteredString(this.font, Component.translatable("gui.chronofield.general_hint"), cx, top + 176, 0xFF64748B);
             }
         } else if (this.currentTab == Tab.REWIND) {
             int barX = colL;
@@ -889,25 +889,25 @@ public class ChronoAnchorScreen extends Screen {
             if (fillW > 0) {
                 graphics.fill(barX, barY, barX + fillW, barY + barH, 0xFF8B5CF6);
             }
-            graphics.outline(barX, barY, contentW, barH, 0x88C084FC);
+            graphics.renderOutline(barX, barY, contentW, barH, 0x88C084FC);
             Component bufLabel = Component.translatable(
                     "gui.chronofield.rewind_buffer_label",
                     String.format(Locale.ROOT, "%.1f", recordedRewindTicks / 20.0),
                     Math.max(1, maxRewindTicks / 20)
             );
-            graphics.centeredText(this.font, bufLabel, cx, barY + 14, 0xFFCBD5E1);
+            graphics.drawCenteredString(this.font, bufLabel, cx, barY + 14, 0xFFCBD5E1);
         } else if (this.currentTab == Tab.LOOP) {
             Component hint = Component.translatable(
                     ghostWorkers ? "gui.chronofield.workers_hint_on" : "gui.chronofield.workers_hint_off"
             );
-            graphics.centeredText(this.font, hint, cx, infoY, ghostWorkers ? 0xFF34D399 : 0xFF94A3B8);
+            graphics.drawCenteredString(this.font, hint, cx, infoY, ghostWorkers ? 0xFF34D399 : 0xFF94A3B8);
         }
 
         // Divider above Done/Cancel footer
         int footerDivY = top + PANEL_H - 34;
         graphics.fill(colL, footerDivY, colL + contentW, footerDivY + 1, 0x3338BDF8);
 
-        super.extractRenderState(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

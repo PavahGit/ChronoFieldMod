@@ -14,7 +14,7 @@ import com.chronofield.feature.TemporalRiftSpawner;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
@@ -197,8 +197,8 @@ class ChronoFieldCoreTest {
         original.setAutoRewindOnExplosion(true);
         original.setVisibility(FieldVisibility.HIDDEN);
         original.setFilterMode(TargetFilterMode.WHITELIST);
-        original.addFilteredEntityType(Identifier.parse("minecraft:zombie"));
-        original.addFilteredEntityType(Identifier.parse("minecraft:arrow"));
+        original.addFilteredEntityType(ResourceLocation.parse("minecraft:zombie"));
+        original.addFilteredEntityType(ResourceLocation.parse("minecraft:arrow"));
 
         CompoundTag saved = original.saveToTag();
         ChronoField loaded = ChronoField.loadFromTag(saved);
@@ -222,8 +222,8 @@ class ChronoFieldCoreTest {
         assertEquals(FieldVisibility.HIDDEN, loaded.getVisibility());
         assertEquals(TargetFilterMode.WHITELIST, loaded.getFilterMode());
         assertEquals(2, loaded.getFilteredEntityTypes().size());
-        assertTrue(loaded.getFilteredEntityTypes().contains(Identifier.parse("minecraft:zombie")));
-        assertTrue(loaded.getFilteredEntityTypes().contains(Identifier.parse("minecraft:arrow")));
+        assertTrue(loaded.getFilteredEntityTypes().contains(ResourceLocation.parse("minecraft:zombie")));
+        assertTrue(loaded.getFilteredEntityTypes().contains(ResourceLocation.parse("minecraft:arrow")));
         assertFalse(loaded.affectsBlocks(), "WHITELIST filter mode must leave blocks unaffected");
     }
 
@@ -234,8 +234,8 @@ class ChronoFieldCoreTest {
         assertTrue(field.affectsBlocks());
         assertTrue(field.getFilteredEntityTypes().isEmpty());
 
-        Identifier zombie = Identifier.parse("minecraft:zombie");
-        Identifier creeper = Identifier.parse("minecraft:creeper");
+        ResourceLocation zombie = ResourceLocation.parse("minecraft:zombie");
+        ResourceLocation creeper = ResourceLocation.parse("minecraft:creeper");
         assertTrue(field.addFilteredEntityType(zombie));
         assertFalse(field.addFilteredEntityType(zombie), "Duplicate add must return false");
         assertTrue(field.addFilteredEntityType(creeper));

@@ -8,7 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -22,14 +22,14 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.SpectralArrow;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +42,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -277,7 +277,7 @@ public final class WorkerExecutor {
 
         DamageSource source = new DamageSource(
                 level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.MOB_ATTACK), origin);
-        if (!target.hurtServer(level, source, action.damage())) return Outcome.FINE;
+        if (!target.hurt(source, action.damage())) return Outcome.FINE;
         if (weapon.isDamageableItem()) {
             weapon.hurtAndBreak(1, level, null, broken -> {});
             depot.setChanged();
@@ -406,11 +406,11 @@ public final class WorkerExecutor {
         }
         depot.setChanged();
 
-        SoundEvent sound = SoundEvents.HOE_TILL.value();
+        SoundEvent sound = SoundEvents.HOE_TILL;
         if (action.item().builtInRegistryHolder().is(ItemTags.SHOVELS)) {
-            sound = SoundEvents.SHOVEL_FLATTEN.value();
+            sound = SoundEvents.SHOVEL_FLATTEN;
         } else if (action.item().builtInRegistryHolder().is(ItemTags.AXES)) {
-            sound = SoundEvents.AXE_STRIP.value();
+            sound = SoundEvents.AXE_STRIP;
         }
         level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0f, 1.0f);
         ChronoFieldManager.get(level).forgetHistoryAt(pos);
@@ -465,8 +465,8 @@ public final class WorkerExecutor {
                     || current.is(Blocks.COARSE_DIRT) || current.is(Blocks.MYCELIUM) || current.is(Blocks.ROOTED_DIRT));
         }
         if (tool.builtInRegistryHolder().is(ItemTags.AXES)) {
-            Identifier beforeId = BuiltInRegistries.BLOCK.getKey(current.getBlock());
-            Identifier afterId = BuiltInRegistries.BLOCK.getKey(after.getBlock());
+            ResourceLocation beforeId = BuiltInRegistries.BLOCK.getKey(current.getBlock());
+            ResourceLocation afterId = BuiltInRegistries.BLOCK.getKey(after.getBlock());
             return beforeId.getNamespace().equals(afterId.getNamespace())
                     && afterId.getPath().equals("stripped_" + beforeId.getPath());
         }
@@ -497,7 +497,7 @@ public final class WorkerExecutor {
 
     private static void collectLoot(ServerLevel level, Container depot, LivingEntity killed) {
         for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, killed.getBoundingBox().inflate(1.0),
-                e -> e.getAge() == 0 && !e.entityTags().contains(ChronoFieldTags.PLAYER_DROP))) {
+                e -> e.getAge() == 0 && !e.getTags().contains(ChronoFieldTags.PLAYER_DROP))) {
             ItemStack leftover = HopperBlockEntity.addItem(null, depot, item.getItem().copy(), null);
             if (leftover.isEmpty()) {
                 item.discard();
@@ -509,9 +509,9 @@ public final class WorkerExecutor {
     }
 
     public static void playPlaceSound(ServerLevel level, BlockPos pos, BlockState state) {
-        BlockSoundSet sounds = state.getSounds(level);
-        sounds.placeSound().ifPresent(sound -> level.playSound(null, pos, sound.value(), SoundSource.BLOCKS,
-                (sounds.volume() + 1.0f) / 2.0f, sounds.pitch() * 0.8f));
+        SoundType sounds = state.getSoundType();
+        level.playSound(null, pos, sounds.getPlaceSound(), SoundSource.BLOCKS,
+                (sounds.getVolume() + 1.0f) / 2.0f, sounds.getPitch() * 0.8f);
     }
 
     /** Workers leave containers, two-block structures and immune blocks alone. */

@@ -15,13 +15,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,16 +92,16 @@ public class ChronoGateBlockEntity extends BlockEntity {
 
     public boolean mayConfigure(ServerPlayer player) {
         boolean allowed = player.level().mayInteract(player, worldPosition) && AnchorAccess.mayConfigure(
-                owner, player.getUUID(), player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER),
+                owner, player.getUUID(), player.hasPermissions(2),
                 ChronoFieldConfig.get().anchorOwnerOnly);
-        if (!allowed) player.sendOverlayMessage(Component.translatable("message.chronofield.gate_locked"));
+        if (!allowed) player.displayClientMessage(Component.translatable("message.chronofield.gate_locked"), true);
         return allowed;
     }
 
     /** Permission for both this gate and the one holding the settings. */
     public boolean mayConfigureTrack(ServerPlayer player) {
         if (role() == ChronoGateBlock.Role.FINISH && partner != null && !level.isLoaded(partner)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.gate_locked"));
+            player.displayClientMessage(Component.translatable("message.chronofield.gate_locked"), true);
             return false;
         }
         ChronoGateBlockEntity start = startGate();
@@ -189,9 +188,7 @@ public class ChronoGateBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
+    public void onRemoved() {
         dropRuns();
         ChronoGateBlockEntity other = linked();
         if (other != null) other.unpair();
@@ -282,15 +279,15 @@ public class ChronoGateBlockEntity extends BlockEntity {
 
     /** A copy made with Ctrl + pick block takes the settings, not the track: recordings are too heavy for items. */
     @Override
-    public void removeComponentsFromTag(ValueOutput output) {
-        output.discard("Partner");
-        output.discard("Last");
-        output.discard("Best");
+    public void removeComponentsFromTag(CompoundTag output) {
+        output.remove("Partner");
+        output.remove("Last");
+        output.remove("Best");
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         if (owner != null) output.putString("Owner", owner.toString());
         if (partner != null) output.putLong("Partner", partner.asLong());
         output.putBoolean("Enabled", settings.enabled());
@@ -299,37 +296,36 @@ public class ChronoGateBlockEntity extends BlockEntity {
         output.putBoolean("Repeat", settings.repeat());
         output.putBoolean("Race", settings.race());
         output.putInt("Width", settings.width());
-        if (last != null) output.store("Last", Codec.BYTE_BUFFER, ByteBuffer.wrap(last.encode()));
-        if (best != null) output.store("Best", Codec.BYTE_BUFFER, ByteBuffer.wrap(best.encode()));
+        if (last != null) output.putByteArray("Last", last.encode());
+        if (best != null) output.putByteArray("Best", best.encode());
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
         try {
-            String stored = input.getStringOr("Owner", "");
+            String stored = input.getString("Owner");
             owner = stored.isEmpty() ? null : UUID.fromString(stored);
         } catch (IllegalArgumentException e) {
             owner = null;
         }
-        partner = input.getLong("Partner").map(BlockPos::of).orElse(null);
+        partner = input.contains("Partner") ? BlockPos.of(input.getLong("Partner")) : null;
         GateSettings d = GateSettings.DEFAULT;
-        settings = new GateSettings(input.getBooleanOr("Enabled", d.enabled()),
-                input.getBooleanOr("RecordOnRedstone", d.recordOnRedstone()),
-                input.getBooleanOr("ReplayOnRedstone", d.replayOnRedstone()),
-                input.getBooleanOr("Repeat", d.repeat()),
-                input.getBooleanOr("Race", d.race()),
-                input.getIntOr("Width", d.width()));
+        settings = new GateSettings(
+                input.contains("Enabled") ? input.getBoolean("Enabled") : d.enabled(),
+                input.contains("RecordOnRedstone") ? input.getBoolean("RecordOnRedstone") : d.recordOnRedstone(),
+                input.contains("ReplayOnRedstone") ? input.getBoolean("ReplayOnRedstone") : d.replayOnRedstone(),
+                input.contains("Repeat") ? input.getBoolean("Repeat") : d.repeat(),
+                input.contains("Race") ? input.getBoolean("Race") : d.race(),
+                input.contains("Width") ? input.getInt("Width") : d.width());
         last = load(input, "Last");
         best = load(input, "Best");
     }
 
     @Nullable
-    private static GateRecording load(ValueInput input, String key) {
-        return input.read(key, Codec.BYTE_BUFFER).map(buffer -> {
-            byte[] bytes = new byte[buffer.remaining()];
-            buffer.duplicate().get(bytes);
-            return GateRecording.decode(bytes);
-        }).orElse(null);
+    private static GateRecording load(CompoundTag input, String key) {
+        if (!input.contains(key)) return null;
+        byte[] bytes = input.getByteArray(key);
+        return bytes.length == 0 ? null : GateRecording.decode(bytes);
     }
 }

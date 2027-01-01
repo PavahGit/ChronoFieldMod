@@ -14,15 +14,15 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
@@ -63,7 +63,7 @@ public final class ParadoxEchoes {
         if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
         ItemStack weapon = source.getWeaponItem();
         if (!ModEnchantments.has(weapon, ModEnchantments.PARADOX)) return;
-        if (victim.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES) || ModEnchantments.hasTemporalProtection(victim)) return;
+        if (victim.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES) || ModEnchantments.hasTemporalProtection(victim)) return;
         if (PENDING.size() >= MAX_PENDING || PENDING.containsKey(victim.getUUID())) return;
 
         // Deduct durability up front so hotbar-swapping cannot dodge durability cost
@@ -75,7 +75,7 @@ public final class ParadoxEchoes {
                 && ModEnchantments.has(weapon, Enchantments.CHANNELING)
                 && level.isThundering() && level.canSeeSky(victim.blockPosition());
         PENDING.put(victim.getUUID(), new Echo(level.dimension(), attacker.getUUID(), source, damage,
-                source.is(DamageTypes.MACE_SMASH), attacker.fallDistance > 5.0, lightning,
+                source.is(DamageTypes.PLAYER_ATTACK), attacker.fallDistance > 5.0, lightning,
                 level.getServer().getTickCount() + ECHO_DELAY_TICKS));
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, victim.getX(), victim.getY() + victim.getBbHeight() * 0.5,
                 victim.getZ(), 10, 0.3, 0.4, 0.3, 0.02);
@@ -96,7 +96,7 @@ public final class ParadoxEchoes {
                     || attacker.level() != level
                     || !(level.getEntity(entry.getKey()) instanceof LivingEntity victim)
                     || !victim.isAlive()
-                    || victim.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                    || victim.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                     || ModEnchantments.hasTemporalProtection(victim)
                     || (victim instanceof Player vp && (vp.isCreative() || vp.isSpectator() || !attacker.canHarmPlayer(vp)))) {
                 continue;
@@ -110,15 +110,15 @@ public final class ParadoxEchoes {
         echoing = true;
         try {
             // The echo is the same hit again: the time the first one granted the victim must not stop it
-            victim.setInvulnerableTime(0);
-            hurt = victim.hurtServer(level, echo.source(), echo.amount());
+            victim.invulnerableTime = 0;
+            hurt = victim.hurt(echo.source(), echo.amount());
             if (hurt) {
                 ModAdvancements.award(attacker, ModAdvancements.PARADOX);
                 if (echo.smash()) smash(level, attacker, victim, echo.heavySmash());
                 if (echo.lightning()) {
-                    LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+                    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
                     if (bolt != null) {
-                        bolt.snapTo(Vec3.atBottomCenterOf(victim.blockPosition()));
+                        bolt.moveTo(Vec3.atBottomCenterOf(victim.blockPosition()));
                         bolt.setCause(attacker);
                         level.addFreshEntity(bolt);
                         ModAdvancements.award(attacker, ModAdvancements.PARADOX_LIGHTNING);
@@ -144,7 +144,7 @@ public final class ParadoxEchoes {
                 heavy ? SoundEvents.MACE_SMASH_GROUND_HEAVY : SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.0f, 1.0f);
         for (LivingEntity nearby : level.getEntitiesOfClass(LivingEntity.class, victim.getBoundingBox().inflate(SMASH_RADIUS),
                 e -> e != attacker && e != victim && !e.isSpectator() && !attacker.isAlliedTo(e)
-                        && !e.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                        && !e.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                         && !ModEnchantments.hasTemporalProtection(e)
                         && !(e instanceof Player p && (p.isCreative() || !attacker.canHarmPlayer(p)))
                         && !(e instanceof TamableAnimal pet && pet.isOwnedBy(attacker))

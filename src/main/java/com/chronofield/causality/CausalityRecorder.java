@@ -20,29 +20,28 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
-import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.allay.Allay;
-import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -52,14 +51,13 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -176,7 +174,7 @@ public final class CausalityRecorder {
         AABB box = field.getBoundingBox();
         List<Entity> entities = level.getEntities((Entity) null, box, e ->
                 !(e instanceof EchoPhantomEntity)
-                        && !e.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                        && !e.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                         && !ModEnchantments.hasTemporalProtection(e)
                         && !isPlayerDrop(e)
                         && field.contains(e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ())
@@ -209,7 +207,7 @@ public final class CausalityRecorder {
                 // Never bake a temporary Stasis NoGravity=true lock into the respawn NBT template!
                 boolean origNoGrav = ChronoFieldManager.get(level).getPhaseShiftPhysics().getOriginalNoGravity(entity);
                 CompoundTag rawNbt = frame.rawRespawnNbt();
-                if (!origNoGrav && rawNbt != null && rawNbt.getBooleanOr("NoGravity", false)) {
+                if (!origNoGrav && rawNbt != null && com.chronofield.core.NbtCompat.getBoolean(rawNbt, "NoGravity", false)) {
                     rawNbt.remove("NoGravity");
                 }
                 seenEntitiesWithNbt.add(id);
@@ -430,8 +428,8 @@ public final class CausalityRecorder {
                         Block.UPDATE_CLIENTS
                                 | Block.UPDATE_KNOWN_SHAPE
                                 | Block.UPDATE_SUPPRESS_DROPS
-                                | Block.UPDATE_SKIP_ON_PLACE
-                                | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
+                               
+                               
                 );
 
                 boolean wasBreakOrReplace = !delta.oldState().isAir()
@@ -457,7 +455,7 @@ public final class CausalityRecorder {
                         if (placer != null && placer.isAlive() && !placer.isCreative() && placer.level() == level) {
                             ItemStack give = refund.copy();
                             if (!placer.getInventory().add(give) && !give.isEmpty()) {
-                                ItemEntity drop = placer.spawnAtLocation(level, give);
+                                ItemEntity drop = placer.spawnAtLocation(give);
                                 if (drop != null) drop.addTag(ChronoFieldTags.PLAYER_DROP);
                             }
                             placer.containerMenu.sendAllDataToRemote();
@@ -470,8 +468,7 @@ public final class CausalityRecorder {
                     BlockEntity be = level.getBlockEntity(pos);
                     if (be != null) {
                         try {
-                            var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), oldBeNbt);
-                            be.loadWithComponents(input);
+                            be.loadWithComponents(oldBeNbt, level.registryAccess());
                             if (be instanceof Container container) {
                                 ledger.reconcileRestoredContainer(level, pos, container, targetTime, true);
                             }
@@ -493,7 +490,7 @@ public final class CausalityRecorder {
             List<Entity> currentEntities = level.getEntities((Entity) null, searchBox, e ->
                     !(e instanceof Player)
                             && !(e instanceof EchoPhantomEntity)
-                            && !e.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                            && !e.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                             && !ModEnchantments.hasTemporalProtection(e)
                             && !isPlayerDrop(e)
                             && field.affectsEntity(e)
@@ -608,7 +605,7 @@ public final class CausalityRecorder {
 
     /** Items a player let go of belong to that player: rewinding neither moves nor removes them. */
     private static boolean isPlayerDrop(Entity entity) {
-        return entity.entityTags().contains(ChronoFieldTags.PLAYER_DROP);
+        return entity.getTags().contains(ChronoFieldTags.PLAYER_DROP);
     }
 
     private static boolean hasBreakDeltaFor(List<BlockDelta> deltas, BlockPos pos, int beforeIndex) {
@@ -700,17 +697,17 @@ public final class CausalityRecorder {
             CompoundTag respawnTag = nbtCarrier != null ? nbtCarrier.rawRespawnNbt() : null;
             if (respawnTag == null) return false;
 
-            EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getValue(frame.entityTypeId());
-            if (entityType == null || entityType == EntityTypes.PLAYER
+            EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(frame.entityTypeId());
+            if (entityType == null || entityType == EntityType.PLAYER
                     || BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(entityType).is(ChronoFieldTags.IMMUNE_ENTITIES)) {
                 return false;
             }
 
             // Experience and arrows somebody collected are theirs; respawning them would duplicate them
-            if (entityType == EntityTypes.EXPERIENCE_ORB || ledger.wasConsumed(frame.entityId())) {
+            if (entityType == EntityType.EXPERIENCE_ORB || ledger.wasConsumed(frame.entityId())) {
                 return false;
             }
-            if (entityType == EntityTypes.ITEM && ledger.wasEntityPickedUp(frame.entityId())) {
+            if (entityType == EntityType.ITEM && ledger.wasEntityPickedUp(frame.entityId())) {
                 ItemStack reconstructed = extractItemStackFromNbt(level, respawnTag);
                 if (reconstructed.isEmpty()) return false;
                 reconstructed.setCount(Math.max(1, frame.specialState()));
@@ -720,12 +717,11 @@ public final class CausalityRecorder {
             }
 
             try {
-                var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), respawnTag);
-                Optional<Entity> recreated = EntityType.create(entityType, input, level, EntitySpawnReason.LOAD);
-                if (recreated.isPresent()) {
-                    Entity spawned = recreated.get();
+                Entity spawned = entityType.create(level);
+                if (spawned != null) {
+                    spawned.load(respawnTag);
                     spawned.setUUID(frame.entityId());
-                    spawned.absSnapTo(frame.x(), frame.y(), frame.z(), frame.yRot(), frame.xRot());
+                    spawned.moveTo(frame.x(), frame.y(), frame.z(), frame.yRot(), frame.xRot());
                     spawned.setYHeadRot(frame.yHeadRot());
                     if (spawned instanceof LivingEntity living) {
                         living.setYBodyRot(frame.yRot());
@@ -740,8 +736,8 @@ public final class CausalityRecorder {
                     applyFrameToEntity(level, spawned, frame, false, null, false);
                     level.addFreshEntity(spawned);
                     if (spawned instanceof LivingEntity) {
-                        level.getChunkSource().sendToTrackingPlayers(
-                                spawned, new ClientboundRotateHeadPacket(spawned, Mth.packDegrees(frame.yHeadRot()))
+                        level.getChunkSource().broadcast(
+                                spawned, new ClientboundRotateHeadPacket(spawned, (byte) Mth.floor((frame.yHeadRot() * 256.0F / 360.0F)))
                         );
                     }
                     return true;
@@ -768,9 +764,9 @@ public final class CausalityRecorder {
                 existing.setNoGravity(origNoGrav);
                 if (releaseVel != null) {
                     existing.setDeltaMovement(releaseVel);
-                    existing.syncVelocity = true;
+                    existing.hurtMarked = true;
                 }
-                existing.needsSync = true;
+                existing.hasImpulse = true;
             }
             return false;
         }
@@ -787,16 +783,16 @@ public final class CausalityRecorder {
         if (player.isSleeping()) player.stopSleeping();
         player.stopFallFlying();
         player.setDeltaMovement(Vec3.ZERO);
-        player.fallDistance = 0.0;
+        player.fallDistance = 0.0f;
         player.setRemainingFireTicks(frame.fireTicks());
         if (frame.health() > 0.0f) {
             player.setHealth(Math.min(player.getMaxHealth(), frame.health()));
         }
 
         // Restore non-spectator GameMode (never promote a player back to CREATIVE via rewind)
-        if (frame.gameModeId() >= 0 && !player.isSpectator() && GameType.isValidId(frame.gameModeId())) {
+        if (frame.gameModeId() >= 0 && !player.isSpectator()) {
             GameType targetMode = GameType.byId(frame.gameModeId());
-            if (targetMode != GameType.SPECTATOR && targetMode != GameType.CREATIVE && player.gameMode() != targetMode) {
+            if (targetMode != GameType.SPECTATOR && targetMode != GameType.CREATIVE && player.gameMode.getGameModeForPlayer() != targetMode) {
                 player.setGameMode(targetMode);
             }
         }
@@ -806,10 +802,10 @@ public final class CausalityRecorder {
 
         // Restore active hotbar slot (hand item selection)
         if (frame.selectedSlot() >= 0 && frame.selectedSlot() < 9
-                && player.getInventory().getSelectedSlot() != frame.selectedSlot()) {
-            player.getInventory().setSelectedSlot(frame.selectedSlot());
+                && player.getInventory().selected != frame.selectedSlot()) {
+            player.getInventory().selected = frame.selectedSlot();
             if (player.connection != null) {
-                player.connection.send(new ClientboundSetHeldSlotPacket(frame.selectedSlot()));
+                player.connection.send(new ClientboundSetCarriedItemPacket(frame.selectedSlot()));
             }
         }
 
@@ -838,7 +834,6 @@ public final class CausalityRecorder {
         }
 
         if (player.connection != null) {
-            player.connection.resetFlyingTicks();
             player.connection.teleport(frame.x(), frame.y(), frame.z(), frame.yRot(), frame.xRot());
         }
     }
@@ -867,7 +862,7 @@ public final class CausalityRecorder {
         entity.setYHeadRot(frame.yHeadRot());
         entity.setNoGravity(true);
         entity.setDeltaMovement(Vec3.ZERO);
-        entity.fallDistance = 0.0;
+        entity.fallDistance = 0.0f;
         entity.setRemainingFireTicks(frame.fireTicks());
         entity.setSharedFlagOnFire(frame.fireTicks() > 0);
         restorePose(entity, frame.poseId());
@@ -927,10 +922,10 @@ public final class CausalityRecorder {
         }
 
         if (broadcastSync) {
-            level.getChunkSource().sendToTrackingPlayers(entity, ClientboundEntityPositionSyncPacket.of(entity));
+            level.getChunkSource().broadcast(entity, new ClientboundTeleportEntityPacket(entity));
             if (entity instanceof LivingEntity) {
-                level.getChunkSource().sendToTrackingPlayers(
-                        entity, new ClientboundRotateHeadPacket(entity, Mth.packDegrees(frame.yHeadRot()))
+                level.getChunkSource().broadcast(
+                        entity, new ClientboundRotateHeadPacket(entity, (byte) Mth.floor(frame.yHeadRot() * 256.0F / 360.0F))
                 );
             }
         }
@@ -1043,7 +1038,7 @@ public final class CausalityRecorder {
             }
         }
         if (changed != null) {
-            level.getChunkSource().sendToTrackingPlayers(living, new ClientboundSetEquipmentPacket(living.getId(), changed));
+            level.getChunkSource().broadcast(living, new ClientboundSetEquipmentPacket(living.getId(), changed));
         }
     }
 
@@ -1148,9 +1143,9 @@ public final class CausalityRecorder {
                     ((AbstractArrowAccessor) arrow).chronofield$setInGround(false);
                 }
             }
-            entity.needsSync = true;
+            entity.hasImpulse = true;
             // Force ClientboundSetEntityMotionPacket even if releaseVel equals ServerEntity.lastSentMovement!
-            entity.syncVelocity = true;
+            entity.hurtMarked = true;
         }
         pendingReleaseVelocities.clear();
         savedNoGravityBeforeRewind.clear();
@@ -1158,10 +1153,10 @@ public final class CausalityRecorder {
 
     private static ItemStack extractItemStackFromNbt(ServerLevel level, CompoundTag entityTag) {
         try {
-            var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), entityTag);
-            Optional<Entity> temp = EntityType.create(EntityTypes.ITEM, input, level, EntitySpawnReason.LOAD);
-            if (temp.isPresent() && temp.get() instanceof ItemEntity itemEntity) {
-                return itemEntity.getItem().copy();
+            ItemEntity temp = EntityType.ITEM.create(level);
+            if (temp != null) {
+                temp.load(entityTag);
+                return temp.getItem().copy();
             }
         } catch (Exception ignored) {
         }

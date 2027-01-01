@@ -22,7 +22,7 @@ public abstract class ClientLivingEntityMixin {
         }
     }
 
-    @ModifyReturnValue(method = "getEffectiveGravity", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getDefaultGravity", at = @At("RETURN"))
     private double chronofield$scalePlayerGravity(double gravity) {
         if (!((Object) this instanceof LocalPlayer player)) return gravity;
         double scale = ClientFieldCache.localPlayerTimeScale(player);

@@ -18,13 +18,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
-    @ModifyVariable(method = "extractEntity", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float chronofield$modifyEntityPartialTick(float partialTick, Entity entity) {
         if (!ClientFieldCache.hasAnyActiveEffect()
                 || entity == null || entity instanceof Player || entity instanceof EchoPhantomEntity) {
             return partialTick;
         }
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) {
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) {
             return partialTick;
         }
         return ClientFieldCache.computeSubTickPartialTickForEntity(entity, partialTick);

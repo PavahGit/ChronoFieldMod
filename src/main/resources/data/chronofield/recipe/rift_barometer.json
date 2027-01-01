@@ -7,10 +7,18 @@
     " R "
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "C": "minecraft:clock",
-    "I": "minecraft:copper_ingot",
-    "R": "minecraft:redstone"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "I": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "id": "chronofield:rift_barometer",

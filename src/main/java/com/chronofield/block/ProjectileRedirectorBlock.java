@@ -10,9 +10,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -38,7 +37,15 @@ import java.util.UUID;
  * just outside its front face for {@link #HOLD_TICKS} ticks, then leaves along {@link #FACING}
  * without sticking or re-triggering the same block.
  */
+import com.mojang.serialization.MapCodec;
+
 public class ProjectileRedirectorBlock extends DirectionalBlock {
+    public static final MapCodec<ProjectileRedirectorBlock> CODEC = simpleCodec(ProjectileRedirectorBlock::new);
+
+    @Override
+    protected MapCodec<? extends DirectionalBlock> codec() {
+        return CODEC;
+    }
     public static final int HOLD_TICKS = 6;
     public static final int SAME_BLOCK_COOLDOWN_TICKS = HOLD_TICKS + 6;
     public static final int MAX_CHAIN_REDIRECTS = 32;
@@ -74,7 +81,7 @@ public class ProjectileRedirectorBlock extends DirectionalBlock {
     /** Computes the release hold position outside {@code facing}, staying inside if the exit face is blocked. */
     public static Vec3 computeHoldPos(BlockPos pos, Direction facing, double bbWidth, double bbHeight, boolean frontBlocked) {
         Vec3 center = Vec3.atCenterOf(pos);
-        Vec3 out = Vec3.atLowerCornerOf(facing.getUnitVec3i());
+        Vec3 out = Vec3.atLowerCornerOf(facing.getNormal());
         if (frontBlocked) {
             return switch (facing) {
                 case UP -> new Vec3(center.x, pos.getY() + Math.max(0.0, 1.0 - bbHeight), center.z);
@@ -127,15 +134,14 @@ public class ProjectileRedirectorBlock extends DirectionalBlock {
     }
 
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
-                                InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(level instanceof ServerLevel serverLevel) || !(entity instanceof Projectile projectile)) return;
         tryRedirect(serverLevel, pos, state, projectile);
     }
 
     /** Attempts to catch and redirect a projectile into this block's facing direction. */
     public static boolean tryRedirect(ServerLevel serverLevel, BlockPos pos, BlockState state, Projectile projectile) {
-        if (projectile.isRemoved() || projectile.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (projectile.isRemoved() || projectile.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
 
         if (projectile instanceof AbstractArrow arrow && ((AbstractArrowAccessor) arrow).chronofield$isInGround()
                 && !arrow.blockPosition().equals(pos)) {
@@ -156,7 +162,7 @@ public class ProjectileRedirectorBlock extends DirectionalBlock {
         speed = Math.max(MIN_EXIT_SPEED, speed);
 
         Direction facing = state.getValue(FACING);
-        Vec3 out = Vec3.atLowerCornerOf(facing.getUnitVec3i());
+        Vec3 out = Vec3.atLowerCornerOf(facing.getNormal());
         BlockPos front = pos.relative(facing);
         boolean frontBlocked = serverLevel.isLoaded(front) && !serverLevel.getBlockState(front)
                 .getCollisionShape(serverLevel, front, CollisionContext.of(projectile)).isEmpty();
@@ -171,7 +177,7 @@ public class ProjectileRedirectorBlock extends DirectionalBlock {
         manager.getPhaseShiftPhysics().aimFrozenEntity(projectile, out, speed);
         projectile.setNoGravity(true);
         projectile.setDeltaMovement(Vec3.ZERO);
-        projectile.needsSync = true;
+        projectile.hasImpulse = true;
         manager.applyLocalEntityStasis(id, HOLD_TICKS);
 
         RECENT.put(id, new RecentRedirectState(pos.immutable(), now + SAME_BLOCK_COOLDOWN_TICKS,

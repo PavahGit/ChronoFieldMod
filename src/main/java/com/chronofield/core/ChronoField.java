@@ -11,7 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Enemy;
@@ -61,7 +61,7 @@ public final class ChronoField {
     // Target Entity Filter (defaults to ALL -> zero-cost short-circuit)
     public static final int MAX_FILTERED_ENTITY_TYPES = 64;
     private TargetFilterMode filterMode = TargetFilterMode.ALL;
-    private final Set<Identifier> filteredEntityTypes = new LinkedHashSet<>();
+    private final Set<ResourceLocation> filteredEntityTypes = new LinkedHashSet<>();
     // Entity-only pocket fields (e.g. Fast-Forward Arrow bubble) leave blocks at normal 1.0x speed
     private boolean entityOnly = false;
 
@@ -614,28 +614,28 @@ public final class ChronoField {
         this.filterMode = filterMode != null ? filterMode : TargetFilterMode.ALL;
     }
 
-    public Set<Identifier> getFilteredEntityTypes() {
+    public Set<ResourceLocation> getFilteredEntityTypes() {
         return Collections.unmodifiableSet(filteredEntityTypes);
     }
 
-    public void setFilteredEntityTypes(Collection<Identifier> ids) {
+    public void setFilteredEntityTypes(Collection<ResourceLocation> ids) {
         filteredEntityTypes.clear();
         if (ids == null) return;
-        for (Identifier id : ids) {
+        for (ResourceLocation id : ids) {
             if (id != null && filteredEntityTypes.size() < MAX_FILTERED_ENTITY_TYPES) {
                 filteredEntityTypes.add(id);
             }
         }
     }
 
-    public boolean addFilteredEntityType(Identifier id) {
+    public boolean addFilteredEntityType(ResourceLocation id) {
         if (id == null || filteredEntityTypes.size() >= MAX_FILTERED_ENTITY_TYPES) {
             return false;
         }
         return filteredEntityTypes.add(id);
     }
 
-    public boolean removeFilteredEntityType(Identifier id) {
+    public boolean removeFilteredEntityType(ResourceLocation id) {
         return id != null && filteredEntityTypes.remove(id);
     }
 
@@ -1181,7 +1181,7 @@ public final class ChronoField {
         tag.put("ExemptPlayers", exemptList);
 
         ListTag filterList = new ListTag();
-        for (Identifier entityId : filteredEntityTypes) {
+        for (ResourceLocation entityId : filteredEntityTypes) {
             filterList.add(StringTag.valueOf(entityId.toString()));
         }
         tag.put("FilteredEntities", filterList);
@@ -1193,62 +1193,62 @@ public final class ChronoField {
     }
 
     public static ChronoField loadFromTag(CompoundTag tag) {
-        String id = tag.getStringOr("Id", "field");
-        long order = tag.getLongOr("CreatedOrder", 0L);
-        FieldShape shape = FieldShape.byName(tag.getStringOr("Shape", "sphere"));
+        String id = com.chronofield.core.NbtCompat.getString(tag, "Id", "field");
+        long order = com.chronofield.core.NbtCompat.getLong(tag, "CreatedOrder", 0L);
+        FieldShape shape = FieldShape.byName(com.chronofield.core.NbtCompat.getString(tag, "Shape", "sphere"));
         Vec3 center = new Vec3(
-                finiteOr(tag.getDoubleOr("Cx", 0.0), 0.0),
-                finiteOr(tag.getDoubleOr("Cy", 64.0), 64.0),
-                finiteOr(tag.getDoubleOr("Cz", 0.0), 0.0)
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "Cx", 0.0), 0.0),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "Cy", 64.0), 64.0),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "Cz", 0.0), 0.0)
         );
-        double radius = Math.clamp(finiteOr(tag.getDoubleOr("Radius", 6.0), 6.0), 1.0, 256.0);
+        double radius = Math.clamp(finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "Radius", 6.0), 6.0), 1.0, 256.0);
         AABB box = new AABB(
-                finiteOr(tag.getDoubleOr("MinX", center.x - radius), center.x - radius),
-                finiteOr(tag.getDoubleOr("MinY", center.y - radius), center.y - radius),
-                finiteOr(tag.getDoubleOr("MinZ", center.z - radius), center.z - radius),
-                finiteOr(tag.getDoubleOr("MaxX", center.x + radius), center.x + radius),
-                finiteOr(tag.getDoubleOr("MaxY", center.y + radius), center.y + radius),
-                finiteOr(tag.getDoubleOr("MaxZ", center.z + radius), center.z + radius)
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "MinX", center.x - radius), center.x - radius),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "MinY", center.y - radius), center.y - radius),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "MinZ", center.z - radius), center.z - radius),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "MaxX", center.x + radius), center.x + radius),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "MaxY", center.y + radius), center.y + radius),
+                finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "MaxZ", center.z + radius), center.z + radius)
         );
-        TimeMode mode = TimeMode.byName(tag.getStringOr("Mode", "dilation"));
-        double scale = finiteOr(tag.getDoubleOr("TimeScale", 0.25), 0.25);
+        TimeMode mode = TimeMode.byName(com.chronofield.core.NbtCompat.getString(tag, "Mode", "dilation"));
+        double scale = finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "TimeScale", 0.25), 0.25);
 
         ChronoField field = new ChronoField(id, order, shape, center, radius, box, mode, scale);
-        field.setActive(tag.getBooleanOr("Active", true));
-        field.setCreativeMode(tag.getBooleanOr("Creative", false));
-        field.setStructurePowered(tag.getBooleanOr("StructurePowered", false));
-        field.setPriority(tag.getIntOr("Priority", 0));
-        field.setVisibility(FieldVisibility.byName(tag.getStringOr("Visibility", "full")));
-        field.setExemptionMode(ExemptionMode.byName(tag.getStringOr("ExemptionMode", "listed_only")));
-        field.setFilterMode(TargetFilterMode.byName(tag.getStringOr("FilterMode", "all")));
-        field.getLoopRecorder().setDurationTicks(tag.getIntOr("LoopDuration", 200));
-        field.getLoopRecorder().setMaxLayers(tag.getIntOr("MaxEchoLayers", 1));
-        field.getLoopRecorder().setWorkerMode(tag.getBooleanOr("GhostWorkers", false), null);
+        field.setActive(com.chronofield.core.NbtCompat.getBoolean(tag, "Active", true));
+        field.setCreativeMode(com.chronofield.core.NbtCompat.getBoolean(tag, "Creative", false));
+        field.setStructurePowered(com.chronofield.core.NbtCompat.getBoolean(tag, "StructurePowered", false));
+        field.setPriority(com.chronofield.core.NbtCompat.getInt(tag, "Priority", 0));
+        field.setVisibility(FieldVisibility.byName(com.chronofield.core.NbtCompat.getString(tag, "Visibility", "full")));
+        field.setExemptionMode(ExemptionMode.byName(com.chronofield.core.NbtCompat.getString(tag, "ExemptionMode", "listed_only")));
+        field.setFilterMode(TargetFilterMode.byName(com.chronofield.core.NbtCompat.getString(tag, "FilterMode", "all")));
+        field.getLoopRecorder().setDurationTicks(com.chronofield.core.NbtCompat.getInt(tag, "LoopDuration", 200));
+        field.getLoopRecorder().setMaxLayers(com.chronofield.core.NbtCompat.getInt(tag, "MaxEchoLayers", 1));
+        field.getLoopRecorder().setWorkerMode(com.chronofield.core.NbtCompat.getBoolean(tag, "GhostWorkers", false), null);
         try {
             field.getLoopRecorder().loadWorkers(tag);
         } catch (RuntimeException e) {
             ChronoFieldMod.LOGGER.warn("Discarding unreadable worker recording of field {}", field.getId(), e);
         }
         field.getLoopRecorder().loadRealWorld(tag);
-        field.setMaxRewindTicks(tag.getIntOr("MaxRewindTicks", ChronoFieldConfig.get().maxRingBufferTicks));
-        field.setRewindSpeed(tag.getDoubleOr("RewindSpeed", -1.0));
-        field.setAutoRewindOnExplosion(tag.getBooleanOr("AutoRewindOnExplosion", false));
-        field.setPulseScaleA(finiteOr(tag.getDoubleOr("PulseScaleA", 0.0), 0.0));
-        field.setPulseScaleB(finiteOr(tag.getDoubleOr("PulseScaleB", 2.0), 2.0));
-        field.setPulseIntervalTicks(tag.getIntOr("PulseInterval", 60));
-        field.setEntityOnly(tag.getBooleanOr("EntityOnly", false));
+        field.setMaxRewindTicks(com.chronofield.core.NbtCompat.getInt(tag, "MaxRewindTicks", ChronoFieldConfig.get().maxRingBufferTicks));
+        field.setRewindSpeed(com.chronofield.core.NbtCompat.getDouble(tag, "RewindSpeed", -1.0));
+        field.setAutoRewindOnExplosion(com.chronofield.core.NbtCompat.getBoolean(tag, "AutoRewindOnExplosion", false));
+        field.setPulseScaleA(finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "PulseScaleA", 0.0), 0.0));
+        field.setPulseScaleB(finiteOr(com.chronofield.core.NbtCompat.getDouble(tag, "PulseScaleB", 2.0), 2.0));
+        field.setPulseIntervalTicks(com.chronofield.core.NbtCompat.getInt(tag, "PulseInterval", 60));
+        field.setEntityOnly(com.chronofield.core.NbtCompat.getBoolean(tag, "EntityOnly", false));
 
         if (tag.contains("AnchorPos")) {
-            field.setAnchorPos(BlockPos.of(tag.getLongOr("AnchorPos", 0L)));
+            field.setAnchorPos(BlockPos.of(com.chronofield.core.NbtCompat.getLong(tag, "AnchorPos", 0L)));
         }
-        String linked = tag.getStringOr("LinkedField", "");
+        String linked = com.chronofield.core.NbtCompat.getString(tag, "LinkedField", "");
         if (!linked.isEmpty()) {
             field.setLinkedRedstoneFieldId(linked);
         }
 
-        ListTag exemptList = tag.getListOrEmpty("ExemptPlayers");
+        ListTag exemptList = com.chronofield.core.NbtCompat.getList(tag, "ExemptPlayers");
         for (int i = 0; i < exemptList.size(); i++) {
-            String raw = exemptList.getStringOr(i, "");
+            String raw = com.chronofield.core.NbtCompat.getStringAt(exemptList, i, "");
             if (!raw.isEmpty()) {
                 try {
                     field.addExemptPlayer(UUID.fromString(raw));
@@ -1257,11 +1257,11 @@ public final class ChronoField {
             }
         }
 
-        ListTag filterList = tag.getListOrEmpty("FilteredEntities");
+        ListTag filterList = com.chronofield.core.NbtCompat.getList(tag, "FilteredEntities");
         for (int i = 0; i < filterList.size(); i++) {
-            String raw = filterList.getStringOr(i, "");
+            String raw = com.chronofield.core.NbtCompat.getStringAt(filterList, i, "");
             if (!raw.isEmpty()) {
-                Identifier parsed = Identifier.tryParse(raw);
+                ResourceLocation parsed = ResourceLocation.tryParse(raw);
                 if (parsed != null) {
                     field.addFilteredEntityType(parsed);
                 }

@@ -17,21 +17,18 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.IdentifierArgument;
-import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
-import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.PermissionCheck;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -75,10 +72,8 @@ public final class ChronoFieldCommand {
     }
 
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_FIELD_IDS =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> {
-                ServerLevel level = ctx.getSource() instanceof CommandSourceStack css
-                        ? css.getLevel()
-                        : server.overworld();
+            (ctx, builder) -> {
+                ServerLevel level = ctx.getSource().getLevel();
                 String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
                 ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(level);
                 if (mgr != null) {
@@ -89,60 +84,60 @@ public final class ChronoFieldCommand {
                     }
                 }
                 return builder.buildFuture();
-            });
+            };
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_CREATE_MODES =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("dilation", "stasis", "kinetic", "pulse", "loop"), builder));
+            (ctx, builder) -> suggestStrings(List.of("dilation", "stasis", "kinetic", "pulse", "loop"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_EXEMPT_MODES =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("none", "listed_only", "all_players"), builder));
+            (ctx, builder) -> suggestStrings(List.of("none", "listed_only", "all_players"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_OVERLAP_RULES =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("priority_multiplicative", "newest", "min_speed", "max_speed"), builder));
+            (ctx, builder) -> suggestStrings(List.of("priority_multiplicative", "newest", "min_speed", "max_speed"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_CAUSALITY_MODES =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("soft", "strict"), builder));
+            (ctx, builder) -> suggestStrings(List.of("soft", "strict"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_DURATIONS =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("5s", "10s", "15s", "30s"), builder));
+            (ctx, builder) -> suggestStrings(List.of("5s", "10s", "15s", "30s"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_VISIBILITY =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("full", "outline", "hidden"), builder));
+            (ctx, builder) -> suggestStrings(List.of("full", "outline", "hidden"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_FILTER_MODES =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> suggestStrings(List.of("all", "whitelist", "blacklist", "hostiles"), builder));
+            (ctx, builder) -> suggestStrings(List.of("all", "whitelist", "blacklist", "hostiles"), builder);
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_ENTITY_TYPES =
-            SuggestionProviders.serverOnly((server, ctx, builder) -> {
+            (ctx, builder) -> {
                 String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
-                for (Identifier id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
+                for (ResourceLocation id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
                     String full = id.toString();
                     if (full.startsWith(remaining) || id.getPath().startsWith(remaining)) {
                         builder.suggest(full);
                     }
                 }
                 return builder.buildFuture();
-            });
+            };
 
     private ChronoFieldCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("chronofield")
-                .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+                .requires(source -> source.hasPermission(2))
                 // create
                 .then(Commands.literal("create")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .then(Commands.literal("box")
                                         .then(Commands.argument("from", Vec3Argument.vec3())
                                                 .then(Commands.argument("to", Vec3Argument.vec3())
-                                                        .then(Commands.argument("mode", StringArgument.word())
+                                                        .then(Commands.argument("mode", StringArgumentType.word())
                                                                 .suggests(SUGGEST_CREATE_MODES)
                                                                 .executes(ctx -> createBox(ctx, 0.25))
-                                                                .then(Commands.argument("scale", DoubleArgument.doubleArg(-2.0, 4.0))
-                                                                        .executes(ctx -> createBox(ctx, DoubleArgument.getDouble(ctx, "scale"))))))))
+                                                                .then(Commands.argument("scale", DoubleArgumentType.doubleArg(-2.0, 4.0))
+                                                                        .executes(ctx -> createBox(ctx, DoubleArgumentType.getDouble(ctx, "scale"))))))))
                                 .then(Commands.literal("sphere")
                                         .then(Commands.argument("center", Vec3Argument.vec3())
-                                                .then(Commands.argument("radius", DoubleArgument.doubleArg(1.0, 128.0))
-                                                        .then(Commands.argument("mode", StringArgument.word())
+                                                .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1.0, 128.0))
+                                                        .then(Commands.argument("mode", StringArgumentType.word())
                                                                 .suggests(SUGGEST_CREATE_MODES)
                                                                 .executes(ctx -> createSphere(ctx, 0.25))
-                                                                .then(Commands.argument("scale", DoubleArgument.doubleArg(-2.0, 4.0))
-                                                                        .executes(ctx -> createSphere(ctx, DoubleArgument.getDouble(ctx, "scale"))))))))))
+                                                                .then(Commands.argument("scale", DoubleArgumentType.doubleArg(-2.0, 4.0))
+                                                                        .executes(ctx -> createSphere(ctx, DoubleArgumentType.getDouble(ctx, "scale"))))))))))
                 // remove
                 .then(Commands.literal("remove")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .executes(ChronoFieldCommand::removeField)))
                 // list
@@ -150,38 +145,38 @@ public final class ChronoFieldCommand {
                         .executes(ChronoFieldCommand::listFields))
                 // info
                 .then(Commands.literal("info")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .executes(ChronoFieldCommand::fieldInfo)))
                 // mode
                 .then(Commands.literal("mode")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .then(Commands.literal("dilation")
-                                        .then(Commands.argument("scale", DoubleArgument.doubleArg(0.05, 4.0))
+                                        .then(Commands.argument("scale", DoubleArgumentType.doubleArg(0.05, 4.0))
                                                 .executes(ChronoFieldCommand::setModeDilation)))
                                 .then(Commands.literal("stasis")
                                         .executes(ChronoFieldCommand::setModeStasis))
                                 .then(Commands.literal("kinetic")
                                         .executes(ctx -> setModeKinetic(ctx, 1.5))
-                                        .then(Commands.argument("maxScale", DoubleArgument.doubleArg(0.5, 4.0))
-                                                .executes(ctx -> setModeKinetic(ctx, DoubleArgument.getDouble(ctx, "maxScale")))))
+                                        .then(Commands.argument("maxScale", DoubleArgumentType.doubleArg(0.5, 4.0))
+                                                .executes(ctx -> setModeKinetic(ctx, DoubleArgumentType.getDouble(ctx, "maxScale")))))
                                 .then(Commands.literal("pulse")
-                                        .then(Commands.argument("scaleA", DoubleArgument.doubleArg(0.0, 4.0))
-                                                .then(Commands.argument("scaleB", DoubleArgument.doubleArg(0.0, 4.0))
+                                        .then(Commands.argument("scaleA", DoubleArgumentType.doubleArg(0.0, 4.0))
+                                                .then(Commands.argument("scaleB", DoubleArgumentType.doubleArg(0.0, 4.0))
                                                         .executes(ctx -> setModePulse(ctx, 60))
-                                                        .then(Commands.argument("interval", StringArgument.word())
+                                                        .then(Commands.argument("interval", StringArgumentType.word())
                                                                 .suggests(SUGGEST_DURATIONS)
-                                                                .executes(ctx -> setModePulse(ctx, parseDurationTicks(StringArgument.getString(ctx, "interval"))))))))
+                                                                .executes(ctx -> setModePulse(ctx, parseDurationTicks(StringArgumentType.getString(ctx, "interval"))))))))
                                 .then(Commands.literal("rewind")
-                                        .then(Commands.argument("duration", StringArgument.word())
+                                        .then(Commands.argument("duration", StringArgumentType.word())
                                                 .suggests(SUGGEST_DURATIONS)
                                                 .executes(ctx -> setModeRewind(ctx, -1.0))
-                                                .then(Commands.argument("speed", DoubleArgument.doubleArg(-2.0, -0.5))
-                                                        .executes(ctx -> setModeRewind(ctx, DoubleArgument.getDouble(ctx, "speed"))))))))
+                                                .then(Commands.argument("speed", DoubleArgumentType.doubleArg(-2.0, -0.5))
+                                                        .executes(ctx -> setModeRewind(ctx, DoubleArgumentType.getDouble(ctx, "speed"))))))))
                 // exempt
                 .then(Commands.literal("exempt")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .then(Commands.literal("add")
                                         .then(Commands.argument("targets", EntityArgument.players())
@@ -190,15 +185,15 @@ public final class ChronoFieldCommand {
                                         .then(Commands.argument("targets", EntityArgument.players())
                                                 .executes(ctx -> modifyExempt(ctx, false))))
                                 .then(Commands.literal("mode")
-                                        .then(Commands.argument("exemptionMode", StringArgument.word())
+                                        .then(Commands.argument("exemptionMode", StringArgumentType.word())
                                                 .suggests(SUGGEST_EXEMPT_MODES)
                                                 .executes(ChronoFieldCommand::setExemptMode)))))
                 // loop
                 .then(Commands.literal("loop")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .then(Commands.literal("record")
-                                        .then(Commands.argument("duration", StringArgument.word())
+                                        .then(Commands.argument("duration", StringArgumentType.word())
                                                 .suggests(SUGGEST_DURATIONS)
                                                 .executes(ChronoFieldCommand::loopRecord)))
                                 .then(Commands.literal("play")
@@ -207,36 +202,36 @@ public final class ChronoFieldCommand {
                                         .executes(ChronoFieldCommand::loopStop))))
                 // link / unlink
                 .then(Commands.literal("link")
-                        .then(Commands.argument("targetId", StringArgument.word())
+                        .then(Commands.argument("targetId", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
-                                .then(Commands.argument("sourceId", StringArgument.word())
+                                .then(Commands.argument("sourceId", StringArgumentType.word())
                                         .suggests(SUGGEST_FIELD_IDS)
                                         .executes(ChronoFieldCommand::linkFields))))
                 .then(Commands.literal("unlink")
-                        .then(Commands.argument("targetId", StringArgument.word())
+                        .then(Commands.argument("targetId", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .executes(ChronoFieldCommand::unlinkField)))
                 // visibility
                 .then(Commands.literal("visibility")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
-                                .then(Commands.argument("visibility", StringArgument.word())
+                                .then(Commands.argument("visibility", StringArgumentType.word())
                                         .suggests(SUGGEST_VISIBILITY)
                                         .executes(ChronoFieldCommand::setVisibility))))
                 // filter
                 .then(Commands.literal("filter")
-                        .then(Commands.argument("id", StringArgument.word())
+                        .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests(SUGGEST_FIELD_IDS)
                                 .then(Commands.literal("mode")
-                                        .then(Commands.argument("filterMode", StringArgument.word())
+                                        .then(Commands.argument("filterMode", StringArgumentType.word())
                                                 .suggests(SUGGEST_FILTER_MODES)
                                                 .executes(ChronoFieldCommand::setFilterMode)))
                                 .then(Commands.literal("add")
-                                        .then(Commands.argument("entityType", IdentifierArgument.id())
+                                        .then(Commands.argument("entityType", ResourceLocationArgument.id())
                                                 .suggests(SUGGEST_ENTITY_TYPES)
                                                 .executes(ctx -> modifyFilterEntity(ctx, true))))
                                 .then(Commands.literal("remove")
-                                        .then(Commands.argument("entityType", IdentifierArgument.id())
+                                        .then(Commands.argument("entityType", ResourceLocationArgument.id())
                                                 .suggests(SUGGEST_ENTITY_TYPES)
                                                 .executes(ctx -> modifyFilterEntity(ctx, false))))
                                 .then(Commands.literal("clear")
@@ -244,19 +239,19 @@ public final class ChronoFieldCommand {
                 // config
                 .then(Commands.literal("config")
                         .then(Commands.literal("overlap")
-                                .then(Commands.argument("rule", StringArgument.word())
+                                .then(Commands.argument("rule", StringArgumentType.word())
                                         .suggests(SUGGEST_OVERLAP_RULES)
                                         .executes(ChronoFieldCommand::setOverlapRule)))
                         .then(Commands.literal("causality")
-                                .then(Commands.argument("mode", StringArgument.word())
+                                .then(Commands.argument("mode", StringArgumentType.word())
                                         .suggests(SUGGEST_CAUSALITY_MODES)
                                         .executes(ChronoFieldCommand::setCausalityMode))))
                 // rift (survival-only chaotic Temporal Rift)
                 .then(Commands.literal("rift")
                         .then(Commands.literal("spawn")
                                 .executes(ctx -> spawnRift(ctx, 8.0))
-                                .then(Commands.argument("radius", DoubleArgument.doubleArg(4.0, 20.0))
-                                        .executes(ctx -> spawnRift(ctx, DoubleArgument.getDouble(ctx, "radius")))))
+                                .then(Commands.argument("radius", DoubleArgumentType.doubleArg(4.0, 20.0))
+                                        .executes(ctx -> spawnRift(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                         .then(Commands.literal("clear")
                                 .executes(ChronoFieldCommand::clearRifts)))
         );
@@ -288,10 +283,10 @@ public final class ChronoFieldCommand {
 
     private static int createBox(CommandContext<CommandSourceStack> ctx, double scale) {
         ServerLevel level = ctx.getSource().getLevel();
-        String id = StringArgument.getString(ctx, "id");
+        String id = StringArgumentType.getString(ctx, "id");
         Vec3 from = Vec3Argument.getVec3(ctx, "from");
         Vec3 to = Vec3Argument.getVec3(ctx, "to");
-        TimeMode mode = TimeMode.byName(StringArgument.getString(ctx, "mode"));
+        TimeMode mode = TimeMode.byName(StringArgumentType.getString(ctx, "mode"));
         if (mode == TimeMode.REWIND || mode == TimeMode.ANOMALY) {
             mode = TimeMode.DILATION;
             scale = 1.0;
@@ -322,10 +317,10 @@ public final class ChronoFieldCommand {
 
     private static int createSphere(CommandContext<CommandSourceStack> ctx, double scale) {
         ServerLevel level = ctx.getSource().getLevel();
-        String id = StringArgument.getString(ctx, "id");
+        String id = StringArgumentType.getString(ctx, "id");
         Vec3 center = Vec3Argument.getVec3(ctx, "center");
-        double radius = DoubleArgument.getDouble(ctx, "radius");
-        TimeMode mode = TimeMode.byName(StringArgument.getString(ctx, "mode"));
+        double radius = DoubleArgumentType.getDouble(ctx, "radius");
+        TimeMode mode = TimeMode.byName(StringArgumentType.getString(ctx, "mode"));
         if (mode == TimeMode.REWIND || mode == TimeMode.ANOMALY) {
             mode = TimeMode.DILATION;
             scale = 1.0;
@@ -345,7 +340,7 @@ public final class ChronoFieldCommand {
 
     private static int removeField(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
-        String id = StringArgument.getString(ctx, "id");
+        String id = StringArgumentType.getString(ctx, "id");
         ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(level);
         if (mgr == null || !mgr.removeField(id)) {
             throw ERR_FIELD_NOT_FOUND.create();
@@ -398,7 +393,7 @@ public final class ChronoFieldCommand {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoFieldManager mgr = ChronoFieldManager.get(level);
         ChronoField f = requireField(ctx, "id");
-        double scale = DoubleArgument.getDouble(ctx, "scale");
+        double scale = DoubleArgumentType.getDouble(ctx, "scale");
         if (f.getMode() == TimeMode.REWIND) {
             f.getCausalityRecorder().releaseRewoundEntities(level);
         }
@@ -446,8 +441,8 @@ public final class ChronoFieldCommand {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoFieldManager mgr = ChronoFieldManager.get(level);
         ChronoField f = requireField(ctx, "id");
-        double scaleA = DoubleArgument.getDouble(ctx, "scaleA");
-        double scaleB = DoubleArgument.getDouble(ctx, "scaleB");
+        double scaleA = DoubleArgumentType.getDouble(ctx, "scaleA");
+        double scaleB = DoubleArgumentType.getDouble(ctx, "scaleB");
         if (f.getMode() == TimeMode.REWIND) {
             f.getCausalityRecorder().releaseRewoundEntities(level);
         }
@@ -469,7 +464,7 @@ public final class ChronoFieldCommand {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoFieldManager mgr = ChronoFieldManager.get(level);
         ChronoField f = requireField(ctx, "id");
-        int ticks = parseDurationTicks(StringArgument.getString(ctx, "duration"));
+        int ticks = parseDurationTicks(StringArgumentType.getString(ctx, "duration"));
         int buffered = f.getCausalityRecorder().recordedTickCount();
         if (buffered <= 0) {
             throw ERR_REWIND_EMPTY.create();
@@ -505,7 +500,7 @@ public final class ChronoFieldCommand {
     private static int setExemptMode(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoField f = requireField(ctx, "id");
-        ExemptionMode mode = ExemptionMode.byName(StringArgument.getString(ctx, "exemptionMode"));
+        ExemptionMode mode = ExemptionMode.byName(StringArgumentType.getString(ctx, "exemptionMode"));
         f.setExemptionMode(mode);
         ChronoFieldManager.get(level).markDirtyAndSync(f);
         ctx.getSource().sendSuccess(() -> Component.literal("Set exemption mode on '" + f.getId() + "' to " + mode.getSerializedName()), true);
@@ -515,7 +510,7 @@ public final class ChronoFieldCommand {
     private static int loopRecord(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoField f = requireField(ctx, "id");
-        int ticks = parseDurationTicks(StringArgument.getString(ctx, "duration"));
+        int ticks = parseDurationTicks(StringArgumentType.getString(ctx, "duration"));
         if (f.getMode() == TimeMode.REWIND) {
             f.getCausalityRecorder().releaseRewoundEntities(level);
         }
@@ -582,7 +577,7 @@ public final class ChronoFieldCommand {
     private static int setVisibility(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoField f = requireField(ctx, "id");
-        FieldVisibility vis = FieldVisibility.byName(StringArgument.getString(ctx, "visibility"));
+        FieldVisibility vis = FieldVisibility.byName(StringArgumentType.getString(ctx, "visibility"));
         f.setVisibility(vis);
         ChronoFieldManager.get(level).markDirtyAndSync(f);
         ctx.getSource().sendSuccess(() -> Component.literal("Set border visibility on '" + f.getId() + "' to " + vis.getSerializedName() + "."), true);
@@ -592,7 +587,7 @@ public final class ChronoFieldCommand {
     private static int setFilterMode(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoField f = requireField(ctx, "id");
-        TargetFilterMode mode = TargetFilterMode.byName(StringArgument.getString(ctx, "filterMode"));
+        TargetFilterMode mode = TargetFilterMode.byName(StringArgumentType.getString(ctx, "filterMode"));
         f.setFilterMode(mode);
         ChronoFieldManager.get(level).markDirtyAndSync(f);
         ctx.getSource().sendSuccess(() -> Component.literal(
@@ -604,7 +599,7 @@ public final class ChronoFieldCommand {
     private static int modifyFilterEntity(CommandContext<CommandSourceStack> ctx, boolean add) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
         ChronoField f = requireField(ctx, "id");
-        Identifier entityId = IdentifierArgument.getId(ctx, "entityType");
+        ResourceLocation entityId = ResourceLocationArgument.getId(ctx, "entityType");
         if (!BuiltInRegistries.ENTITY_TYPE.containsKey(entityId)) {
             throw new SimpleCommandExceptionType(Component.literal("Unknown entity type: " + entityId)).create();
         }
@@ -628,21 +623,21 @@ public final class ChronoFieldCommand {
     }
 
     private static int setOverlapRule(CommandContext<CommandSourceStack> ctx) {
-        OverlapRule rule = OverlapRule.byName(StringArgument.getString(ctx, "rule"));
+        OverlapRule rule = OverlapRule.byName(StringArgumentType.getString(ctx, "rule"));
         ChronoFieldConfig.get().setOverlapRule(rule);
         ctx.getSource().sendSuccess(() -> Component.literal("Global ChronoField overlap rule set to: " + rule.getSerializedName()), true);
         return 1;
     }
 
     private static int setCausalityMode(CommandContext<CommandSourceStack> ctx) {
-        CausalityMode mode = CausalityMode.byName(StringArgument.getString(ctx, "mode"));
+        CausalityMode mode = CausalityMode.byName(StringArgumentType.getString(ctx, "mode"));
         ChronoFieldConfig.get().setCausalityMode(mode);
         ctx.getSource().sendSuccess(() -> Component.literal("Global ChronoField causality anti-dupe mode set to: " + mode.getSerializedName()), true);
         return 1;
     }
 
     private static ChronoField requireField(CommandContext<CommandSourceStack> ctx, String arg) throws CommandSyntaxException {
-        String id = StringArgument.getString(ctx, arg);
+        String id = StringArgumentType.getString(ctx, arg);
         ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(ctx.getSource().getLevel());
         ChronoField f = mgr != null ? mgr.getField(id) : null;
         if (f == null) throw ERR_FIELD_NOT_FOUND.create();

@@ -6,18 +6,17 @@ import com.chronofield.item.ChronoOrbItem;
 import com.chronofield.item.ChronoOrbItem.OrbMode;
 import com.chronofield.registry.ModRegistry;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,12 +34,14 @@ public class ChronoOrbEntity extends ThrowableItemProjectile {
     }
 
     public ChronoOrbEntity(Level level, LivingEntity thrower, ItemStack stack, OrbMode orbMode) {
-        super(ModRegistry.CHRONO_ORB_ENTITY, thrower, level, stack);
+        super(ModRegistry.CHRONO_ORB_ENTITY, thrower, level);
+        this.setItem(stack);
         this.orbMode = orbMode != null ? orbMode : OrbMode.STASIS;
     }
 
     public ChronoOrbEntity(Level level, double x, double y, double z, ItemStack stack, OrbMode orbMode) {
-        super(ModRegistry.CHRONO_ORB_ENTITY, x, y, z, level, stack);
+        super(ModRegistry.CHRONO_ORB_ENTITY, x, y, z, level);
+        this.setItem(stack);
         this.orbMode = orbMode != null ? orbMode : OrbMode.STASIS;
     }
 
@@ -103,19 +104,19 @@ public class ChronoOrbEntity extends ThrowableItemProjectile {
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         output.putString("OrbMode", this.orbMode.getSerializedName());
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        String saved = input.getStringOr("OrbMode", "");
+        String saved = input.getString("OrbMode");
         if (!saved.isEmpty()) {
             this.orbMode = OrbMode.byName(saved);
         } else {
-            this.orbMode = input.getBooleanOr("StasisMode", true) ? OrbMode.STASIS : OrbMode.SLOW;
+            this.orbMode = !input.contains("StasisMode") || input.getBoolean("StasisMode") ? OrbMode.STASIS : OrbMode.SLOW;
         }
     }
 }

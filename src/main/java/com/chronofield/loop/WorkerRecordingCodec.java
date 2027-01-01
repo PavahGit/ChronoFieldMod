@@ -6,7 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -104,16 +104,16 @@ public final class WorkerRecordingCodec {
         if (heldItems == null || heldItems.isEmpty() || frames.isEmpty()) return;
         int entryCount = Math.min(heldItems.size(), MAX_FRAMES);
         int nextIdx = 0;
-        int nextTick = heldItems.getCompoundOrEmpty(0).getIntOr("T", Integer.MAX_VALUE);
+        int nextTick = com.chronofield.core.NbtCompat.getInt(com.chronofield.core.NbtCompat.getCompoundAt(heldItems, 0), "T", Integer.MAX_VALUE);
         Item current = Items.AIR;
         for (int i = 0; i < frames.size(); i++) {
             while (nextIdx < entryCount && nextTick <= i) {
-                CompoundTag entry = heldItems.getCompoundOrEmpty(nextIdx);
-                Identifier parsed = Identifier.tryParse(entry.getStringOr("I", "minecraft:air"));
-                current = parsed != null ? BuiltInRegistries.ITEM.getValue(parsed) : Items.AIR;
+                CompoundTag entry = com.chronofield.core.NbtCompat.getCompoundAt(heldItems, nextIdx);
+                ResourceLocation parsed = ResourceLocation.tryParse(com.chronofield.core.NbtCompat.getString(entry, "I", "minecraft:air"));
+                current = parsed != null ? BuiltInRegistries.ITEM.get(parsed) : Items.AIR;
                 nextIdx++;
                 nextTick = nextIdx < entryCount
-                        ? heldItems.getCompoundOrEmpty(nextIdx).getIntOr("T", Integer.MAX_VALUE)
+                        ? com.chronofield.core.NbtCompat.getInt(com.chronofield.core.NbtCompat.getCompoundAt(heldItems, nextIdx), "T", Integer.MAX_VALUE)
                         : Integer.MAX_VALUE;
             }
             EchoFrame f = frames.get(i);
@@ -160,45 +160,45 @@ public final class WorkerRecordingCodec {
     public static WorkerAction decodeAction(CompoundTag tag) {
         WorkerAction.Kind kind;
         try {
-            kind = WorkerAction.Kind.valueOf(tag.getStringOr("Kind", "BREAK"));
+            kind = WorkerAction.Kind.valueOf(com.chronofield.core.NbtCompat.getString(tag, "Kind", "BREAK"));
         } catch (IllegalArgumentException e) {
             kind = WorkerAction.Kind.BREAK;
         }
-        String victimId = tag.getStringOr("Victim", "");
+        String victimId = com.chronofield.core.NbtCompat.getString(tag, "Victim", "");
         EntityType<?> victim = null;
         Vec3 origin = null;
         if (tag.contains("OriginX") || !victimId.isEmpty()) {
-            double ox = tag.getDoubleOr("OriginX", Double.NaN);
-            double oy = tag.getDoubleOr("OriginY", Double.NaN);
-            double oz = tag.getDoubleOr("OriginZ", Double.NaN);
+            double ox = com.chronofield.core.NbtCompat.getDouble(tag, "OriginX", Double.NaN);
+            double oy = com.chronofield.core.NbtCompat.getDouble(tag, "OriginY", Double.NaN);
+            double oz = com.chronofield.core.NbtCompat.getDouble(tag, "OriginZ", Double.NaN);
             if (Double.isFinite(ox) && Double.isFinite(oy) && Double.isFinite(oz)) {
                 origin = new Vec3(ox, oy, oz);
             }
         }
         if (!victimId.isEmpty() && origin != null) {
-            Identifier parsedVictim = Identifier.tryParse(victimId);
+            ResourceLocation parsedVictim = ResourceLocation.tryParse(victimId);
             victim = parsedVictim != null ? BuiltInRegistries.ENTITY_TYPE.getOptional(parsedVictim).orElse(null) : null;
         }
         Vec3 velocity = null;
         if (tag.contains("VelX")) {
-            double vx = tag.getDoubleOr("VelX", Double.NaN);
-            double vy = tag.getDoubleOr("VelY", Double.NaN);
-            double vz = tag.getDoubleOr("VelZ", Double.NaN);
+            double vx = com.chronofield.core.NbtCompat.getDouble(tag, "VelX", Double.NaN);
+            double vy = com.chronofield.core.NbtCompat.getDouble(tag, "VelY", Double.NaN);
+            double vz = com.chronofield.core.NbtCompat.getDouble(tag, "VelZ", Double.NaN);
             if (Double.isFinite(vx) && Double.isFinite(vy) && Double.isFinite(vz)) {
                 Vec3 v = new Vec3(vx, vy, vz);
                 double len = v.length();
                 velocity = len > MAX_ARROW_SPEED ? v.scale(MAX_ARROW_SPEED / len) : v;
             }
         }
-        float rawDamage = tag.getFloatOr("Damage", 0.0f);
+        float rawDamage = com.chronofield.core.NbtCompat.getFloat(tag, "Damage", 0.0f);
         float damage = Float.isFinite(rawDamage) ? Math.clamp(rawDamage, 0.0f, MAX_ACTION_DAMAGE) : 0.0f;
-        Identifier parsedItem = Identifier.tryParse(tag.getStringOr("Item", "minecraft:air"));
-        Item item = parsedItem != null ? BuiltInRegistries.ITEM.getValue(parsedItem) : Items.AIR;
-        Identifier parsedAmmo = Identifier.tryParse(tag.getStringOr("Ammo", "minecraft:air"));
-        Item ammo = parsedAmmo != null ? BuiltInRegistries.ITEM.getValue(parsedAmmo) : Items.AIR;
+        ResourceLocation parsedItem = ResourceLocation.tryParse(com.chronofield.core.NbtCompat.getString(tag, "Item", "minecraft:air"));
+        Item item = parsedItem != null ? BuiltInRegistries.ITEM.get(parsedItem) : Items.AIR;
+        ResourceLocation parsedAmmo = ResourceLocation.tryParse(com.chronofield.core.NbtCompat.getString(tag, "Ammo", "minecraft:air"));
+        Item ammo = parsedAmmo != null ? BuiltInRegistries.ITEM.get(parsedAmmo) : Items.AIR;
         return new WorkerAction(
                 kind,
-                BlockPos.of(tag.getLongOr("Pos", 0L)),
+                BlockPos.of(com.chronofield.core.NbtCompat.getLong(tag, "Pos", 0L)),
                 decodeState(tag.get("Before")),
                 decodeState(tag.get("After")),
                 item,

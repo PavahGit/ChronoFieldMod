@@ -25,7 +25,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.function.BiConsumer;
 
+import com.mojang.serialization.MapCodec;
+
 public class ChronoAnchorBlock extends BaseEntityBlock {
+    public static final MapCodec<ChronoAnchorBlock> CODEC = simpleCodec(ChronoAnchorBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
     public ChronoAnchorBlock(Properties properties) {
@@ -63,12 +72,14 @@ public class ChronoAnchorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        // Remove the field cleanly when anchor is destroyed
-        String id = ChronoAnchorBlockEntity.defaultFieldId(pos);
-        ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(level);
-        if (mgr != null) mgr.removeField(id);
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
+            // Remove the field cleanly when anchor is destroyed
+            String id = ChronoAnchorBlockEntity.defaultFieldId(pos);
+            ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(serverLevel);
+            if (mgr != null) mgr.removeField(id);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -89,7 +100,7 @@ public class ChronoAnchorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos, Explosion explosion, BiConsumer<ItemStack, BlockPos> dropConsumer) {
+    protected void onExplosionHit(BlockState state, Level level, BlockPos pos, Explosion explosion, BiConsumer<ItemStack, BlockPos> dropConsumer) {
         // Immune to all explosions (TNT, Creeper, Wither, End Crystal, Wind Charge, etc.) — only breakable by players.
     }
 
@@ -104,7 +115,7 @@ public class ChronoAnchorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         if (level instanceof ServerLevel serverLevel) {
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof ChronoAnchorBlockEntity anchor) {

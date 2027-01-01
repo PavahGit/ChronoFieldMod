@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "minecraft:book",
-    "minecraft:amethyst_shard"
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
   ],
   "result": {
     "id": "minecraft:written_book",
@@ -13,129 +17,79 @@
         "author": "ChronoField",
         "pages": [
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page1"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page1\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page2"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page2\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page3"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page3\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page4"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page4\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page5"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page5\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page6"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page6\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page7"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page7\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page8"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page8\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page9"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page9\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page10"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page10\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page11"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page11\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page12"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page12\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page13"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page13\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page14"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page14\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page15"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page15\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page16"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page16\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page17"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page17\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page18"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page18\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page19"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page19\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page20"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page20\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page21"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page21\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page22"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page22\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page23"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page23\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page24"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page24\"}"
           },
           {
-            "raw": {
-              "translate": "book.chronofield.guide.page25"
-            }
+            "raw": "{\"translate\":\"book.chronofield.guide.page25\"}"
           }
         ]
       }

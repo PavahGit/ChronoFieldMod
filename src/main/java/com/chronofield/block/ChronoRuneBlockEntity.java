@@ -15,9 +15,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -220,8 +220,8 @@ public class ChronoRuneBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putBoolean("CreativeOwner", creativeOwner);
         output.putBoolean("OwnerExempt", ownerExempt);
         output.putInt("Cooldown", cooldownTicks);
@@ -231,13 +231,13 @@ public class ChronoRuneBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        this.creativeOwner = input.getBooleanOr("CreativeOwner", false);
-        this.ownerExempt = input.getBooleanOr("OwnerExempt", true);
-        this.cooldownTicks = Math.clamp(input.getIntOr("Cooldown", 0), 0, 1200);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        this.creativeOwner = input.getBoolean("CreativeOwner");
+        this.ownerExempt = !input.contains("OwnerExempt") || input.getBoolean("OwnerExempt");
+        this.cooldownTicks = Math.clamp(input.getInt("Cooldown"), 0, 1200);
         try {
-            String raw = input.getStringOr("Owner", "");
+            String raw = input.getString("Owner");
             this.owner = raw.isEmpty() ? null : UUID.fromString(raw);
         } catch (IllegalArgumentException e) {
             this.owner = null;

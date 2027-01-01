@@ -7,10 +7,18 @@
     "IRI"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "C": "minecraft:clock",
-    "A": "minecraft:amethyst_shard",
-    "R": "minecraft:redstone"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "id": "chronofield:chrono_gate",

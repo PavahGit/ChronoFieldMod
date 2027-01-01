@@ -19,7 +19,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -63,8 +63,8 @@ public final class TimeDebts {
         if (landing || ParadoxEchoes.isEchoing() || EchoVials.isExecutingCloneAction()
                 || amount <= 0.0f || !(victim.level() instanceof ServerLevel level)) return true;
         if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return true;
-        if (victim.isInvulnerableTo(level, source)) return true;
-        if (victim.getInvulnerableTime() > 10) return true;
+        if (victim.isInvulnerableTo(source)) return true;
+        if (victim.invulnerableTime > 10) return true;
         if (victim.isBlocking()) return true;
         if (victim instanceof Player p && (p.isCreative() || p.isSpectator() || !attacker.canHarmPlayer(p))) return true;
         if (!ModEnchantments.has(source.getWeaponItem(), ModEnchantments.TIME_DEBT) || !isHeld(level, victim)) return true;
@@ -76,7 +76,7 @@ public final class TimeDebts {
             DEBTS.put(victim.getUUID(), debt);
         }
         if (debt.hits >= MAX_HITS) {
-            attacker.sendOverlayMessage(Component.translatable("message.chronofield.time_debt_full", MAX_HITS));
+            attacker.displayClientMessage(Component.translatable("message.chronofield.time_debt_full", MAX_HITS), true);
             return false;
         }
         debt.attacker = attacker.getUUID();
@@ -95,14 +95,14 @@ public final class TimeDebts {
         level.sendParticles(ParticleTypes.ENCHANTED_HIT, victim.getX(), y, victim.getZ(), 4 + debt.hits, 0.3, 0.4, 0.3, 0.0);
         level.playSound(null, victim.getX(), y, victim.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS,
                 0.8f, 0.6f + 0.08f * debt.hits);
-        attacker.sendOverlayMessage(Component.translatable("message.chronofield.time_debt",
-                debt.hits, MAX_HITS, String.format(Locale.ROOT, "%.1f", debt.damage)));
+        attacker.displayClientMessage(Component.translatable("message.chronofield.time_debt",
+                debt.hits, MAX_HITS, String.format(Locale.ROOT, "%.1f", debt.damage)), true);
         return false;
     }
 
     /** Whether time holds this creature still, so that a Time Debt hit is kept. */
     public static boolean isHeld(ServerLevel level, LivingEntity entity) {
-        if (entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
         if (ModEnchantments.hasTemporalProtection(entity)) return false;
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(level);
         if (manager == null || !manager.hasAnyActiveEffect()) return false;
@@ -149,7 +149,7 @@ public final class TimeDebts {
         ServerPlayer attacker = level.getServer().getPlayerList().getPlayer(debt.attacker);
         if (victim instanceof Player vp) {
             if (attacker != null && !attacker.canHarmPlayer(vp)) return;
-            if (attacker == null && !level.getGameRules().get(GameRules.PVP)) return;
+            if (attacker == null && !level.getServer().isPvpAllowed()) return;
         }
         // Keep physical mitigation (armor/shields) even if the attacker left the dimension or server
         DamageSource source = attacker != null && attacker.level() == level
@@ -157,15 +157,14 @@ public final class TimeDebts {
                 : new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.MOB_ATTACK));
         landing = true;
         try {
-            victim.setInvulnerableTime(0);
-            victim.hurtServer(level, source, debt.damage);
+            victim.invulnerableTime = 0;
+            victim.hurt(source, debt.damage);
         } finally {
             landing = false;
         }
         double toward = Math.sqrt(debt.towardX * debt.towardX + debt.towardZ * debt.towardZ);
         if (toward > 1.0E-4 && victim.isAlive()) {
-            victim.knockback(Math.min(2.5, 0.3 + 0.15 * debt.hits), debt.towardX / toward, debt.towardZ / toward,
-                    source, debt.damage);
+            victim.knockback(Math.min(2.5, 0.3 + 0.15 * debt.hits), debt.towardX / toward, debt.towardZ / toward);
         }
 
         double y = victim.getY() + victim.getBbHeight() * 0.5;

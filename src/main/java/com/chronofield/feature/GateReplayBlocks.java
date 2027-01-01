@@ -13,7 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -127,12 +127,13 @@ final class GateReplayBlocks {
     private void playEffect(Step step) {
         if (step.before.is(step.after.getBlock())) return;
         if (step.after.isAir() || step.after.getBlock() instanceof LiquidBlock) {
-            level.levelEvent(null, LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK, step.pos, Block.getId(step.before));
+            level.levelEvent(null, 2001, step.pos, Block.getId(step.before));
             return;
         }
-        BlockSoundSet sounds = step.after.getSounds(level);
-        sounds.placeSound().ifPresent(sound -> level.playSound(null, step.pos.getX() + 0.5, step.pos.getY() + 0.5,
-                step.pos.getZ() + 0.5, sound, SoundSource.BLOCKS, (sounds.volume() + 1.0f) / 2.0f, sounds.pitch() * 0.8f));
+        SoundType sounds = step.after.getSoundType();
+        level.playSound(null, step.pos.getX() + 0.5, step.pos.getY() + 0.5,
+                step.pos.getZ() + 0.5, sounds.getPlaceSound(), SoundSource.BLOCKS,
+                (sounds.getVolume() + 1.0f) / 2.0f, sounds.getPitch() * 0.8f);
     }
 
     private List<ServerPlayer> watching(BlockPos finish, Vec3 ghost) {

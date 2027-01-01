@@ -10,8 +10,8 @@ import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.AbstractMountInventoryMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.HorseInventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -48,13 +48,13 @@ public abstract class AbstractContainerMenuMixin {
         if (container instanceof BlockEntity || container instanceof CompoundContainer || container instanceof Entity) {
             return true;
         }
-        return (Object) this instanceof AbstractMountInventoryMenu && !(container instanceof net.minecraft.world.entity.player.Inventory);
+        return (Object) this instanceof HorseInventoryMenu && !(container instanceof net.minecraft.world.entity.player.Inventory);
     }
 
     @Unique
     @Nullable
     private BlockPos chronofield$resolveSlotPos(Slot s, ServerPlayer fallbackPlayer) {
-        if ((Object) this instanceof AbstractMountInventoryMenu && !(s.container instanceof net.minecraft.world.entity.player.Inventory)) {
+        if ((Object) this instanceof HorseInventoryMenu && !(s.container instanceof net.minecraft.world.entity.player.Inventory)) {
             var mount = ((MountMenuAccessor) this).chronofield$getMount();
             if (mount != null) return mount.blockPosition();
         }
@@ -64,7 +64,7 @@ public abstract class AbstractContainerMenuMixin {
 
     @Unique
     private boolean chronofield$isInEphemeralLoop(ServerLevel serverLevel, net.minecraft.world.Container c) {
-        if ((Object) this instanceof AbstractMountInventoryMenu && !(c instanceof net.minecraft.world.entity.player.Inventory)) {
+        if ((Object) this instanceof HorseInventoryMenu && !(c instanceof net.minecraft.world.entity.player.Inventory)) {
             var mount = ((MountMenuAccessor) this).chronofield$getMount();
             if (mount != null) {
                 ChronoFieldManager mgr = ChronoFieldManager.getIfPresent(serverLevel);
@@ -75,11 +75,11 @@ public abstract class AbstractContainerMenuMixin {
     }
 
     @Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
-    private void chronofield$onContainerClickHead(int slotIndex, int button, ContainerInput input, Player player, CallbackInfo ci) {
+    private void chronofield$onContainerClickHead(int slotIndex, int button, ClickType input, Player player, CallbackInfo ci) {
         CHRONOFIELD$PENDING_EXTRACTIONS.remove();
         if (!(player instanceof ServerPlayer serverPlayer)) return;
 
-        ServerLevel serverLevel = serverPlayer.level();
+        ServerLevel serverLevel = serverPlayer.serverLevel();
         ChronoFieldManager manager = ChronoFieldManager.getIfPresent(serverLevel);
         if (manager == null || !manager.hasAnyFields()) return;
 
@@ -99,7 +99,7 @@ public abstract class AbstractContainerMenuMixin {
 
         if (!manager.hasRecordingFields()) return;
 
-        if (input == ContainerInput.PICKUP_ALL) {
+        if (input == ClickType.PICKUP_ALL) {
             // Double-click gathering can pull matching items out of any world-backed container slot in this menu
             List<PendingExtraction> list = null;
             for (int i = 0; i < this.slots.size(); i++) {
@@ -129,7 +129,7 @@ public abstract class AbstractContainerMenuMixin {
     }
 
     @Inject(method = "clicked", at = @At("RETURN"))
-    private void chronofield$onContainerClickReturn(int slotIndex, int button, ContainerInput input, Player player, CallbackInfo ci) {
+    private void chronofield$onContainerClickReturn(int slotIndex, int button, ClickType input, Player player, CallbackInfo ci) {
         List<PendingExtraction> pendingList = CHRONOFIELD$PENDING_EXTRACTIONS.get();
         CHRONOFIELD$PENDING_EXTRACTIONS.remove();
         if (pendingList == null || !(player instanceof ServerPlayer serverPlayer)) return;
@@ -150,7 +150,7 @@ public abstract class AbstractContainerMenuMixin {
 
             if (extractedCount > 0) {
                 TemporalTickScheduler.onContainerItemExtracted(
-                        serverPlayer.level(),
+                        serverPlayer.serverLevel(),
                         serverPlayer,
                         pending.containerPos(),
                         before.copyWithCount(extractedCount)

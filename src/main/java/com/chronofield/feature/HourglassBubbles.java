@@ -35,10 +35,10 @@ public final class HourglassBubbles {
     public static boolean start(ServerPlayer player) {
         if (!player.isAlive() || player.isSpectator() || ACTIVE.containsKey(player.getUUID())) return false;
         ChronoFieldConfig cfg = ChronoFieldConfig.get();
-        ChronoField field = ChronoFieldManager.get(player.level()).createTemporarySphereField(ChronoFieldManager.HOURGLASS_PREFIX,
+        ChronoField field = ChronoFieldManager.get(player.serverLevel()).createTemporarySphereField(ChronoFieldManager.HOURGLASS_PREFIX,
                 center(player), cfg.hourglassRadius, TimeMode.DILATION, cfg.hourglassTimeScale,
                 cfg.hourglassDurationTicks, player.getUUID());
-        ACTIVE.put(player.getUUID(), new Bubble(player.level().dimension(), field.getId()));
+        ACTIVE.put(player.getUUID(), new Bubble(player.serverLevel().dimension(), field.getId()));
         return true;
     }
 
@@ -57,7 +57,7 @@ public final class HourglassBubbles {
                 it.remove();
                 continue;
             }
-            if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator() || player.level() != level) {
+            if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator() || player.serverLevel() != level) {
                 manager.removeField(field.getId());
                 it.remove();
                 continue;

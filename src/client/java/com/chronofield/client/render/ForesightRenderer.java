@@ -9,17 +9,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.EggItem;
@@ -79,7 +79,7 @@ public final class ForesightRenderer {
 
     private record TrajectoryResult(List<Vec3> points, Vec3 impactPoint, boolean hitRedirector) {}
 
-    public static void render(Vec3 camPos, float partialTicks, SubmitNodeCollector collector) {
+    public static void render(Vec3 camPos, float partialTicks, MultiBufferSource buffers) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         ClientLevel level = mc.level;
@@ -93,56 +93,55 @@ public final class ForesightRenderer {
 
         PoseStack poseStack = new PoseStack();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+        PoseStack.Pose pose = poseStack.last();
 
         // 1. Lines: projectile arcs, impact rings, and tether lines to ghost endpoints
-        collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(), (pose, consumer) -> {
-            for (TrajectoryResult tr : trajectories) {
-                int r = tr.hitRedirector ? 56 : 255;
-                int g = tr.hitRedirector ? 225 : 215;
-                int b = tr.hitRedirector ? 255 : 95;
-                List<Vec3> pts = tr.points;
-                for (int i = 0; i + 1 < pts.size(); i++) {
-                    Vec3 a = pts.get(i);
-                    Vec3 c = pts.get(i + 1);
-                    int alpha = Math.max(70, 210 - (i * 2));
-                    emitLine(pose, consumer, a.x, a.y, a.z, c.x, c.y, c.z, r, g, b, alpha, 2.0f);
-                }
-                if (tr.impactPoint != null) {
-                    emitImpactCross(pose, consumer, tr.impactPoint, r, g, b, 235);
-                }
+        VertexConsumer lineConsumer = buffers.getBuffer(RenderType.lines());
+        for (TrajectoryResult tr : trajectories) {
+            int r = tr.hitRedirector ? 56 : 255;
+            int g = tr.hitRedirector ? 225 : 215;
+            int b = tr.hitRedirector ? 255 : 95;
+            List<Vec3> pts = tr.points;
+            for (int i = 0; i + 1 < pts.size(); i++) {
+                Vec3 a = pts.get(i);
+                Vec3 c = pts.get(i + 1);
+                int alpha = Math.max(70, 210 - (i * 2));
+                emitLine(pose, lineConsumer, a.x, a.y, a.z, c.x, c.y, c.z, r, g, b, alpha, 2.0f);
             }
+            if (tr.impactPoint != null) {
+                emitImpactCross(pose, lineConsumer, tr.impactPoint, r, g, b, 235);
+            }
+        }
 
-            // Tether lines from current entity position to its rewind / watch destination
-            for (ForesightSyncPayload.Marker m : markers) {
-                int[] rgb = colorForMarker(m.kind());
-                Entity e = m.entityId() >= 0 ? level.getEntity(m.entityId()) : null;
-                if (e != null) {
-                    Vec3 cur = e.getPosition(partialTicks).add(0.0, e.getBbHeight() * 0.5, 0.0);
-                    Vec3 dst = new Vec3(m.x(), m.y() + m.height() * 0.5, m.z());
-                    if (cur.distanceToSqr(dst) > 0.25) {
-                        emitLine(pose, consumer, cur.x, cur.y, cur.z, dst.x, dst.y, dst.z,
-                                rgb[0], rgb[1], rgb[2], 145, 1.5f);
-                    }
+        // Tether lines from current entity position to its rewind / watch destination
+        for (ForesightSyncPayload.Marker m : markers) {
+            int[] rgb = colorForMarker(m.kind());
+            Entity e = m.entityId() >= 0 ? level.getEntity(m.entityId()) : null;
+            if (e != null) {
+                Vec3 cur = e.getPosition(partialTicks).add(0.0, e.getBbHeight() * 0.5, 0.0);
+                Vec3 dst = new Vec3(m.x(), m.y() + m.height() * 0.5, m.z());
+                if (cur.distanceToSqr(dst) > 0.25) {
+                    emitLine(pose, lineConsumer, cur.x, cur.y, cur.z, dst.x, dst.y, dst.z,
+                            rgb[0], rgb[1], rgb[2], 145, 1.5f);
                 }
-                emitGroundRing(pose, consumer, m.x(), m.y() + 0.04, m.z(),
-                        Math.max(0.35, m.width() * 0.65), rgb[0], rgb[1], rgb[2], 190);
             }
-        });
+            emitGroundRing(pose, lineConsumer, m.x(), m.y() + 0.04, m.z(),
+                    Math.max(0.35, m.width() * 0.65), rgb[0], rgb[1], rgb[2], 190);
+        }
 
         // 2. Translucent ghost figures (Echo Phantom style for players, faint prism for mobs)
         if (!markers.isEmpty()) {
-            collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, consumer) -> {
-                for (ForesightSyncPayload.Marker m : markers) {
-                    int[] rgb = colorForMarker(m.kind());
-                    if (m.kind() == ForesightSyncPayload.KIND_REWIND_MOB) {
-                        drawMobGhost(pose, consumer, m.x(), m.y(), m.z(), m.width(), m.height(),
-                                rgb[0], rgb[1], rgb[2], 82);
-                    } else {
-                        drawPlayerGhost(pose, consumer, m.x(), m.y(), m.z(), m.yRot(),
-                                rgb[0], rgb[1], rgb[2], 110);
-                    }
+            VertexConsumer quadConsumer = buffers.getBuffer(RenderType.debugQuads());
+            for (ForesightSyncPayload.Marker m : markers) {
+                int[] rgb = colorForMarker(m.kind());
+                if (m.kind() == ForesightSyncPayload.KIND_REWIND_MOB) {
+                    drawMobGhost(pose, quadConsumer, m.x(), m.y(), m.z(), m.width(), m.height(),
+                            rgb[0], rgb[1], rgb[2], 82);
+                } else {
+                    drawPlayerGhost(pose, quadConsumer, m.x(), m.y(), m.z(), m.yRot(),
+                            rgb[0], rgb[1], rgb[2], 110);
                 }
-            });
+            }
         }
     }
 
@@ -275,8 +274,8 @@ public final class ForesightRenderer {
                     bounces++;
                     Direction facing = state.getValue(ProjectileRedirectorBlock.FACING);
                     double spd = Math.max(0.5, vel.length());
-                    vel = Vec3.atLowerCornerOf(facing.getUnitVec3i()).scale(spd);
-                    pos = Vec3.atCenterOf(hitPos).add(Vec3.atLowerCornerOf(facing.getUnitVec3i()).scale(0.65));
+                    vel = Vec3.atLowerCornerOf(facing.getNormal()).scale(spd);
+                    pos = Vec3.atCenterOf(hitPos).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.65));
                     points.add(pos);
                     continue;
                 }
@@ -286,7 +285,7 @@ public final class ForesightRenderer {
             pos = next;
             points.add(pos);
             vel = vel.scale(drag).add(0.0, -gravity, 0.0);
-            if (pos.y < level.getMinY() - 16) {
+            if (pos.y < level.getMinBuildHeight() - 16) {
                 impact = pos;
                 break;
             }
@@ -407,7 +406,7 @@ public final class ForesightRenderer {
         float nx = len > 1.0E-5f ? dx / len : 0.0f;
         float ny = len > 1.0E-5f ? dy / len : 1.0f;
         float nz = len > 1.0E-5f ? dz / len : 0.0f;
-        c.addVertex(pose, (float) x0, (float) y0, (float) z0).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(width);
-        c.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(r, g, b, a).setNormal(pose, nx, ny, nz).setLineWidth(width);
+        c.addVertex(pose, (float) x0, (float) y0, (float) z0).setColor(r, g, b, a).setNormal(pose, nx, ny, nz);
+        c.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(r, g, b, a).setNormal(pose, nx, ny, nz);
     }
 }

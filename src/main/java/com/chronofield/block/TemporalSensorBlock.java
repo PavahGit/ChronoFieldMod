@@ -24,7 +24,16 @@ import org.jetbrains.annotations.Nullable;
  * Temporal Sensor: turns the flow of time where it stands into a redstone signal on every side.
  * Nothing: 0, slow to fast time: 1 to 11 (normal speed inside a field: 3), Loop: 13, Rewind: 14, Stasis: 15.
  */
+import com.mojang.serialization.MapCodec;
+
 public class TemporalSensorBlock extends BaseEntityBlock {
+    public static final MapCodec<TemporalSensorBlock> CODEC = simpleCodec(TemporalSensorBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final IntegerProperty POWER = BlockStateProperties.POWER;
 
     public TemporalSensorBlock(Properties properties) {
@@ -53,7 +62,7 @@ public class TemporalSensorBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide()) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.sensor_reading", state.getValue(POWER)));
+            player.displayClientMessage(Component.translatable("message.chronofield.sensor_reading", state.getValue(POWER)), true);
         }
         return InteractionResult.SUCCESS;
     }

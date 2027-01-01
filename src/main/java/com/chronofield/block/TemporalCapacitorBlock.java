@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,7 +30,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
+import com.mojang.serialization.MapCodec;
+
 public class TemporalCapacitorBlock extends BaseEntityBlock {
+    public static final MapCodec<TemporalCapacitorBlock> CODEC = simpleCodec(TemporalCapacitorBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final BooleanProperty CHARGED = BooleanProperty.create("charged");
 
     /** Thematic fuel items that can be right-clicked into a Temporal Capacitor for instant Temporal Flux. */
@@ -72,19 +82,20 @@ public class TemporalCapacitorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
-                                          Player player, InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                              Player player, InteractionHand hand, BlockHitResult hit) {
         if (player.isSpectator()) {
-            return InteractionResult.PASS;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         double fluxPerItem = getFuelFlux(stack.getItem());
         if (fluxPerItem <= 0.0) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
-        return feed((ServerLevel) level, pos, player, stack, false);
+        InteractionResult res = feed((ServerLevel) level, pos, player, stack, false);
+        return res.consumesAction() ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /**
@@ -100,7 +111,7 @@ public class TemporalCapacitorBlock extends BaseEntityBlock {
         if (be instanceof TemporalCapacitorBlockEntity cap) {
             double room = cap.getMaxFlux() - cap.getStoredFlux();
             if (room <= 0.0) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.capacitor_full"));
+                player.displayClientMessage(Component.translatable("message.chronofield.capacitor_full"), true);
                 return InteractionResult.CONSUME;
             }
             int maxNeeded = Math.max(1, (int) Math.ceil(room / fluxPerItem));
@@ -114,13 +125,13 @@ public class TemporalCapacitorBlock extends BaseEntityBlock {
                 serverLevel.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5,
                         10, 0.3, 0.3, 0.3, 0.05);
                 int pct = (int) Math.round(cap.getFillRatio() * 100.0);
-                player.sendOverlayMessage(Component.translatable(
+                player.displayClientMessage(Component.translatable(
                         "message.chronofield.capacitor_fed",
                         String.format(java.util.Locale.ROOT, "%.0f", added),
                         String.format(java.util.Locale.ROOT, "%.0f", cap.getStoredFlux()),
                         String.format(java.util.Locale.ROOT, "%.0f", cap.getMaxFlux()),
                         pct
-                ));
+                ), true);
             }
         }
         return InteractionResult.CONSUME;
@@ -162,12 +173,12 @@ public class TemporalCapacitorBlock extends BaseEntityBlock {
                 }
             }
             int pct = (int) Math.round(cap.getFillRatio() * 100.0);
-            player.sendOverlayMessage(Component.translatable(
+            player.displayClientMessage(Component.translatable(
                     "message.chronofield.capacitor_status",
                     String.format(java.util.Locale.ROOT, "%.0f", cap.getStoredFlux()),
                     String.format(java.util.Locale.ROOT, "%.0f", cap.getMaxFlux()),
                     pct
-            ));
+            ), true);
         }
         return InteractionResult.CONSUME;
     }
@@ -191,7 +202,7 @@ public class TemporalCapacitorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof TemporalCapacitorBlockEntity cap) {
             return cap.getComparatorOutput();

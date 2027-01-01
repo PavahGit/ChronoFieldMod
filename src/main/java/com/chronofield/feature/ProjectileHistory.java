@@ -17,9 +17,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
-import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -132,7 +132,7 @@ public final class ProjectileHistory {
     }
 
     public static void onProjectileLoaded(ServerLevel level, Projectile projectile) {
-        if (projectile.isRemoved() || projectile.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
+        if (projectile.isRemoved() || projectile.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return;
         if (projectile instanceof FishingHook || projectile instanceof ThrownEnderpearl
                 || projectile instanceof ReturnPearlEntity) return;
         Map<UUID, Trail> trails = BY_LEVEL.computeIfAbsent(level, k -> new HashMap<>());
@@ -198,7 +198,7 @@ public final class ProjectileHistory {
 
     /** Finds the best tracked projectile in the player's look cone and begins reverse playback. */
     public static boolean tryRecall(ServerPlayer player) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         Map<UUID, Trail> trails = BY_LEVEL.get(level);
         if (trails == null || trails.isEmpty()) return false;
 
@@ -214,7 +214,7 @@ public final class ProjectileHistory {
             Entity e = level.getEntity(trail.id);
             if (!(e instanceof Projectile proj) || !proj.isAlive() || proj.isRemoved()) continue;
             if (proj instanceof FishingHook || proj instanceof ThrownEnderpearl) continue;
-            if (proj.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) continue;
+            if (proj.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) continue;
             if (proj.getOwner() instanceof Player owner && owner != player && !player.canHarmPlayer(owner)) continue;
 
             Vec3 to = proj.position().subtract(eye);
@@ -277,8 +277,8 @@ public final class ProjectileHistory {
         ((ProjectileAccessor) proj).chronofield$setLastDeflectedBy(null);
         proj.setNoGravity(true);
         proj.setDeltaMovement(Vec3.ZERO);
-        proj.needsSync = true;
-        proj.syncVelocity = true;
+        proj.hasImpulse = true;
+        proj.hurtMarked = true;
 
         trail.recalling = true;
         trail.recallStepsDone = 0;
@@ -335,8 +335,8 @@ public final class ProjectileHistory {
                 proj.setNoGravity(trail.originalNoGravity);
                 proj.setDeltaMovement(dir.scale(hitSpeed));
                 orientAlong(proj, dir);
-                proj.needsSync = true;
-                proj.syncVelocity = true;
+                proj.hasImpulse = true;
+                proj.hurtMarked = true;
                 ((ProjectileAccessor) proj).chronofield$invokeOnHit(entityHit);
                 level.sendParticles(ParticleTypes.CRIT, hitPos.x, hitPos.y, hitPos.z, 8, 0.15, 0.15, 0.15, 0.1);
                 return true;
@@ -354,8 +354,8 @@ public final class ProjectileHistory {
                 proj.setNoGravity(trail.originalNoGravity);
                 proj.setDeltaMovement(dir.scale(hitSpeed));
                 orientAlong(proj, dir);
-                proj.needsSync = true;
-                proj.syncVelocity = true;
+                proj.hasImpulse = true;
+                proj.hurtMarked = true;
                 ((ProjectileAccessor) proj).chronofield$invokeOnHit(blockHit);
                 return true;
             }
@@ -367,8 +367,8 @@ public final class ProjectileHistory {
             orientAlong(proj, dir);
         }
         proj.setDeltaMovement(Vec3.ZERO);
-        proj.needsSync = true;
-        proj.syncVelocity = true;
+        proj.hasImpulse = true;
+        proj.hurtMarked = true;
 
         if ((gameTime & 1L) == 0L) {
             level.sendParticles(ParticleTypes.REVERSE_PORTAL, to.x, to.y, to.z, 1, 0.04, 0.04, 0.04, 0.0);
@@ -384,7 +384,7 @@ public final class ProjectileHistory {
     private static boolean isValidRecallTarget(Projectile proj, Entity target, @Nullable ServerPlayer recaller, int stepsDone) {
         if (!(target instanceof LivingEntity living) || !living.isAlive() || target.isSpectator()) return false;
         if (target instanceof Player p && p.isCreative()) return false;
-        if (target.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
+        if (target.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)) return false;
         if (ModEnchantments.hasTemporalProtection(target)) return false;
         if (!((ProjectileAccessor) proj).chronofield$invokeCanHitEntity(target)) return false;
         if (recaller != null && target == recaller && stepsDone <= 3) return false;
@@ -397,8 +397,8 @@ public final class ProjectileHistory {
         double speed = Math.max(1.5, trail.lastSpeed);
         Vec3 out = new Vec3(trail.lastStepX, trail.lastStepY, trail.lastStepZ).scale(speed);
         proj.setDeltaMovement(out);
-        proj.needsSync = true;
-        proj.syncVelocity = true;
+        proj.hasImpulse = true;
+        proj.hurtMarked = true;
     }
 
     private static void orientAlong(Entity entity, Vec3 dir) {

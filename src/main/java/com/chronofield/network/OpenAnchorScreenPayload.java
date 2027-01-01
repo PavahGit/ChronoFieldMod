@@ -12,7 +12,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +45,7 @@ public record OpenAnchorScreenPayload(
         String loopState,
         FieldVisibility visibility,
         TargetFilterMode filterMode,
-        List<Identifier> filteredEntities,
+        List<ResourceLocation> filteredEntities,
         String linkedFieldId,
         int linkedFollowerCount,
         boolean ghostWorkers,
@@ -57,7 +57,7 @@ public record OpenAnchorScreenPayload(
 ) implements CustomPacketPayload {
 
     public static final Type<OpenAnchorScreenPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "open_anchor_screen")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "open_anchor_screen")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenAnchorScreenPayload> STREAM_CODEC =
@@ -90,7 +90,7 @@ public record OpenAnchorScreenPayload(
                         int count = Math.min(ChronoField.MAX_FILTERED_ENTITY_TYPES, p.filteredEntities.size());
                         buf.writeVarInt(count);
                         for (int i = 0; i < count; i++) {
-                            buf.writeIdentifier(p.filteredEntities.get(i));
+                            buf.writeResourceLocation(p.filteredEntities.get(i));
                         }
                         buf.writeUtf(p.linkedFieldId, 128);
                         buf.writeVarInt(p.linkedFollowerCount);
@@ -127,9 +127,9 @@ public record OpenAnchorScreenPayload(
                         FieldVisibility visibility = buf.readEnum(FieldVisibility.class);
                         TargetFilterMode filterMode = buf.readEnum(TargetFilterMode.class);
                         int filterCount = Math.clamp(buf.readVarInt(), 0, ChronoField.MAX_FILTERED_ENTITY_TYPES);
-                        List<Identifier> filtered = new ArrayList<>(filterCount);
+                        List<ResourceLocation> filtered = new ArrayList<>(filterCount);
                         for (int i = 0; i < filterCount; i++) {
-                            filtered.add(buf.readIdentifier());
+                            filtered.add(buf.readResourceLocation());
                         }
                         String linkedFieldId = buf.readUtf(128);
                         int linkedFollowerCount = buf.readVarInt();

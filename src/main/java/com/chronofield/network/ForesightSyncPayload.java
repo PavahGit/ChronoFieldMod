@@ -4,7 +4,7 @@ import com.chronofield.ChronoFieldMod;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +31,7 @@ public record ForesightSyncPayload(List<Marker> markers) implements CustomPacket
     ) {}
 
     public static final Type<ForesightSyncPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "foresight_sync")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "foresight_sync")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ForesightSyncPayload> STREAM_CODEC =

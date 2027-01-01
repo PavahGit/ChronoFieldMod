@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** C2S: a button of the screen of the Era Shifter at {@code pos}. */
 public record UpdateEraPayload(BlockPos pos, Action action, EraRegion region, boolean outline)
@@ -18,7 +18,7 @@ public record UpdateEraPayload(BlockPos pos, Action action, EraRegion region, bo
     }
 
     public static final Type<UpdateEraPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "update_era"));
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "update_era"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, UpdateEraPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {

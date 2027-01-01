@@ -2,22 +2,19 @@ package com.chronofield.mixin;
 
 import com.chronofield.core.FrozenFluids;
 import com.chronofield.feature.HeldProjectiles;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * A player blocking with a Chrono Guard shield catches the projectile instead of being hit by it; and
- * something standing on frozen water or lava is not in it.
+ * something standing on frozen lava is not hurt by it.
  */
 @Mixin(Entity.class)
 public abstract class EntityMixin {
@@ -28,9 +25,11 @@ public abstract class EntityMixin {
         }
     }
 
-    /** Lava would set fire to whatever stands on its frozen surface, since touching counts as being in it. */
-    @ModifyReturnValue(method = "collidedWithFluid", at = @At("RETURN"))
-    private boolean chronofield$onFrozenSurface(boolean collided, FluidState fluid, BlockPos pos, Vec3 from, Vec3 to) {
-        return collided && !FrozenFluids.staysOnSurface((Entity) (Object) this, fluid, pos, from, to);
+    /** Lava would hurt whatever stands on its frozen surface, since touching counts as being in it. */
+    @Inject(method = "lavaHurt", at = @At("HEAD"), cancellable = true)
+    private void chronofield$onFrozenLavaSurface(CallbackInfo ci) {
+        if (FrozenFluids.isStandingOnFrozenFluid((Entity) (Object) this)) {
+            ci.cancel();
+        }
     }
 }

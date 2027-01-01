@@ -11,15 +11,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Chrono Orb:
@@ -103,7 +103,7 @@ public class ChronoOrbItem extends Item implements net.minecraft.world.item.Proj
     public static OrbMode getOrbMode(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return OrbMode.STASIS;
-        return OrbMode.byName(data.copyTag().getStringOr(KEY_ORB_MODE, MODE_STASIS));
+        return OrbMode.byName(com.chronofield.core.NbtCompat.getString(data.copyTag(), KEY_ORB_MODE, MODE_STASIS));
     }
 
     public static void setOrbMode(ItemStack stack, OrbMode mode) {
@@ -115,7 +115,8 @@ public class ChronoOrbItem extends Item implements net.minecraft.world.item.Proj
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack chronofield$handStack = player.getItemInHand(hand);
         ItemStack stack = player.getItemInHand(hand);
 
         // Sneak + Right-Click cycles STASIS -> SLOW-MO -> ACCELERATE
@@ -125,9 +126,9 @@ public class ChronoOrbItem extends Item implements net.minecraft.world.item.Proj
                 setOrbMode(stack, next);
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5f, next.getTogglePitch());
-                player.sendOverlayMessage(Component.translatable(next.getMessageKey()));
+                player.displayClientMessage(Component.translatable(next.getMessageKey()), true);
             }
-            return InteractionResult.SUCCESS;
+            return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
         }
 
         OrbMode mode = getOrbMode(stack);
@@ -142,10 +143,10 @@ public class ChronoOrbItem extends Item implements net.minecraft.world.item.Proj
 
         player.awardStat(Stats.ITEM_USED.get(this));
         if (!player.isCreative()) {
-            player.getCooldowns().addCooldown(stack, 20);
+            player.getCooldowns().addCooldown(stack.getItem(), 20);
             stack.consume(1, player);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
     }
 
     /** Dispensers throw orbs too: the bubble then exempts nobody. */
@@ -156,10 +157,10 @@ public class ChronoOrbItem extends Item implements net.minecraft.world.item.Proj
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay, Consumer<Component> tooltipAdder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
         OrbMode mode = getOrbMode(stack);
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.chrono_orb.desc1").withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.chrono_orb.desc2").withStyle(ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.translatable(mode.getMessageKey()).withStyle(mode.getColor()));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.chrono_orb.desc1").withStyle(ChatFormatting.AQUA));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.chrono_orb.desc2").withStyle(ChatFormatting.GRAY));
+        tooltipAdder.add(Component.translatable(mode.getMessageKey()).withStyle(mode.getColor()));
     }
 }

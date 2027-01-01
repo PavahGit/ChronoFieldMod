@@ -6,9 +6,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /** Rewind Arrow: see {@link RewindMarks}. The hit is handled in AbstractArrowMixin. */
 public class RewindArrowItem extends ArrowItem {
@@ -17,10 +16,9 @@ public class RewindArrowItem extends ArrowItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay,
-                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.rewind_arrow.desc1", RewindMarks.REWIND_TICKS / 20)
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.rewind_arrow.desc1", RewindMarks.REWIND_TICKS / 20)
                 .withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.rewind_arrow.desc2").withStyle(ChatFormatting.GRAY));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.rewind_arrow.desc2").withStyle(ChatFormatting.GRAY));
     }
 }

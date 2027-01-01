@@ -47,25 +47,25 @@ public final class ModNetworking {
 
     public static void registerPayloadsAndServerHandlers() {
         // S2C
-        PayloadTypeRegistry.clientboundPlay().register(FieldSyncPayload.TYPE, FieldSyncPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(FieldRemovePayload.TYPE, FieldRemovePayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(RewindEffectPayload.TYPE, RewindEffectPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(RewindEntityAnimPayload.TYPE, RewindEntityAnimPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(OpenAnchorScreenPayload.TYPE, OpenAnchorScreenPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(EntityStasisSyncPayload.TYPE, EntityStasisSyncPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(EntityTimeOverridePayload.TYPE, EntityTimeOverridePayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ForesightSyncPayload.TYPE, ForesightSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(FieldSyncPayload.TYPE, FieldSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(FieldRemovePayload.TYPE, FieldRemovePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(RewindEffectPayload.TYPE, RewindEffectPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(RewindEntityAnimPayload.TYPE, RewindEntityAnimPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenAnchorScreenPayload.TYPE, OpenAnchorScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(EntityStasisSyncPayload.TYPE, EntityStasisSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(EntityTimeOverridePayload.TYPE, EntityTimeOverridePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ForesightSyncPayload.TYPE, ForesightSyncPayload.STREAM_CODEC);
 
-        PayloadTypeRegistry.clientboundPlay().register(OpenGateScreenPayload.TYPE, OpenGateScreenPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(OpenEraScreenPayload.TYPE, OpenEraScreenPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(GateReplayPayload.TYPE, GateReplayPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenGateScreenPayload.TYPE, OpenGateScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenEraScreenPayload.TYPE, OpenEraScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(GateReplayPayload.TYPE, GateReplayPayload.STREAM_CODEC);
 
         // C2S
-        PayloadTypeRegistry.serverboundPlay().register(UpdateGatePayload.TYPE, UpdateGatePayload.STREAM_CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(UpdateEraPayload.TYPE, UpdateEraPayload.STREAM_CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(UpdateAnchorPayload.TYPE, UpdateAnchorPayload.STREAM_CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ReleaseDelayedPayload.TYPE, ReleaseDelayedPayload.STREAM_CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(EchoStepPayload.TYPE, EchoStepPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(UpdateGatePayload.TYPE, UpdateGatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(UpdateEraPayload.TYPE, UpdateEraPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(UpdateAnchorPayload.TYPE, UpdateAnchorPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ReleaseDelayedPayload.TYPE, ReleaseDelayedPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(EchoStepPayload.TYPE, EchoStepPayload.STREAM_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(UpdateGatePayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
@@ -84,7 +84,7 @@ public final class ModNetworking {
                 if (!(reachable(player, payload.pos()) instanceof EraShifterBlockEntity shifter)
                         || !shifter.mayConfigure(player)) return;
                 if (payload.action() == UpdateEraPayload.Action.SHIFT) {
-                    shifter.shift(player.level());
+                    shifter.shift(player.serverLevel());
                     return;
                 }
                 shifter.apply(payload.region(), payload.outline());
@@ -105,15 +105,15 @@ public final class ModNetworking {
             context.server().execute(() -> {
                 if (!RELEASE_PRESSES.allow(player.getUUID(), context.server().getTickCount())) return;
                 if (!player.isAlive() || player.isSpectator() || !HeldProjectiles.holdsDelayWeapon(player)) return;
-                ChronoFieldManager manager = ChronoFieldManager.getIfPresent(player.level());
+                ChronoFieldManager manager = ChronoFieldManager.getIfPresent(player.serverLevel());
                 if (manager != null && manager.isStasisFrozen(player.getUUID())) return;
                 if (!player.isShiftKeyDown()) {
                     HeldProjectiles.release(player, HeldProjectiles.Kind.DELAYED);
                     return;
                 }
                 switch (HeldProjectiles.mark(player)) {
-                    case NO_ARROW -> player.sendOverlayMessage(Component.translatable("message.chronofield.delay_no_arrow"));
-                    case NO_TARGET -> player.sendOverlayMessage(Component.translatable("message.chronofield.delay_no_target"));
+                    case NO_ARROW -> player.displayClientMessage(Component.translatable("message.chronofield.delay_no_arrow"), true);
+                    case NO_TARGET -> player.displayClientMessage(Component.translatable("message.chronofield.delay_no_target"), true);
                     case MARKED -> {}
                 }
             });
@@ -133,7 +133,7 @@ public final class ModNetworking {
     /** The block entity at {@code pos}, if the player is in a position to change it. */
     @Nullable
     private static BlockEntity reachable(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (!player.isAlive() || player.isSpectator() || !player.mayBuild() || !level.isLoaded(pos)
                 || player.position().distanceToSqr(Vec3.atCenterOf(pos)) > 100.0) return null;
         return level.getBlockEntity(pos);

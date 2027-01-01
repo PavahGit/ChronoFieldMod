@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "chronofield:hourglass"
+        "recipe": "chronofield:hourglass"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

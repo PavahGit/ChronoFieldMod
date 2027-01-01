@@ -5,9 +5,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Fast-Forward Arrow: accelerates time on hit entities (burning through active status effects & fire
@@ -24,11 +23,10 @@ public class FastForwardArrowItem extends ArrowItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay,
-                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.fast_forward_arrow.desc1",
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.fast_forward_arrow.desc1",
                 ENTITY_EFFECT_TICKS / 20).withStyle(ChatFormatting.GOLD));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.fast_forward_arrow.desc2")
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.fast_forward_arrow.desc2")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

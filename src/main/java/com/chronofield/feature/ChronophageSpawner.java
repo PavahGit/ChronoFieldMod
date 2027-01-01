@@ -42,8 +42,8 @@ public final class ChronophageSpawner {
         double maxR = Math.min(field.getRadius(), 10.0);
         RandomSource random = level.getRandom();
         var box = field.getBoundingBox();
-        int minY = Math.max(level.getMinY() + 1, (int) Math.floor(Math.max(box.minY, center.y - 3.0)));
-        int maxY = Math.min(level.getMaxY() - 3, (int) Math.ceil(Math.min(box.maxY, center.y + 3.0)));
+        int minY = Math.max(level.getMinBuildHeight() + 1, (int) Math.floor(Math.max(box.minY, center.y - 3.0)));
+        int maxY = Math.min(level.getMaxBuildHeight() - 3, (int) Math.ceil(Math.min(box.maxY, center.y + 3.0)));
 
         // Pass 1: random probes strictly inside the field bounds
         for (int i = 0; i < 32; i++) {

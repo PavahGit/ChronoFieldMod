@@ -68,8 +68,8 @@ class TimeToolsTest {
         var anvil = AgingWandItem.younger(Blocks.CHIPPED_ANVIL.defaultBlockState().setValue(AnvilBlock.FACING, Direction.WEST));
         assertEquals(Blocks.ANVIL, anvil.getBlock());
         assertEquals(Direction.WEST, anvil.getValue(AnvilBlock.FACING), "an anvil keeps its facing");
-        assertEquals(Blocks.COPPER_BLOCK.weathering().unaffected(),
-                AgingWandItem.younger(Blocks.COPPER_BLOCK.weathering().exposed().defaultBlockState()).getBlock());
+        assertEquals(Blocks.COPPER_BLOCK,
+                AgingWandItem.younger(Blocks.EXPOSED_COPPER.defaultBlockState()).getBlock());
         assertEquals(2, AgingWandItem.younger(Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 3)).getValue(CropBlock.AGE));
         assertNull(AgingWandItem.younger(Blocks.WHEAT.defaultBlockState()), "a seedling cannot get younger");
         assertNull(AgingWandItem.younger(Blocks.STONE.defaultBlockState()));

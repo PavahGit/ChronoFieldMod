@@ -4,8 +4,7 @@ import com.chronofield.config.ChronoFieldConfig;
 import com.chronofield.registry.ModRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderGetter;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -19,12 +18,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -44,7 +41,7 @@ public class TemporalCapacitorBlockEntity extends BlockEntity {
     public static double getStoredFluxFromStack(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return 0.0;
-        double val = data.copyTag().getDoubleOr(KEY_STORED_FLUX, 0.0);
+        double val = com.chronofield.core.NbtCompat.getDouble(data.copyTag(), KEY_STORED_FLUX, 0.0);
         return Double.isFinite(val) && val > 0.0 ? val : 0.0;
     }
 
@@ -178,15 +175,15 @@ public class TemporalCapacitorBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(CompoundTag output, HolderLookup.Provider registries) {
+        super.saveAdditional(output, registries);
         output.putDouble(KEY_STORED_FLUX, storedFlux);
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        double loaded = input.getDoubleOr(KEY_STORED_FLUX, 0.0);
+    protected void loadAdditional(CompoundTag input, HolderLookup.Provider registries) {
+        super.loadAdditional(input, registries);
+        double loaded = input.getDouble(KEY_STORED_FLUX);
         this.storedFlux = Double.isFinite(loaded) ? Math.clamp(loaded, 0.0, getMaxFlux()) : 0.0;
     }
 
@@ -201,11 +198,11 @@ public class TemporalCapacitorBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput components) {
         super.applyImplicitComponents(components);
         CustomData data = components.get(DataComponents.CUSTOM_DATA);
         if (data != null) {
-            double val = data.copyTag().getDoubleOr(KEY_STORED_FLUX, 0.0);
+            double val = data.copyTag().getDouble(KEY_STORED_FLUX);
             if (Double.isFinite(val) && val > 0.0) {
                 this.storedFlux = Math.clamp(val, 0.0, getMaxFlux());
             }
@@ -213,7 +210,7 @@ public class TemporalCapacitorBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveWithoutMetadata(registries);
     }
 

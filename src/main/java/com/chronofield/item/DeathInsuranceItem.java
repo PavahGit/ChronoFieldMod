@@ -13,10 +13,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Death Insurance: while held in either hand, a fatal blow rewinds the last 10 seconds instead.
@@ -31,7 +30,7 @@ public class DeathInsuranceItem extends Item {
         if (source.is(DamageTypes.GENERIC_KILL)) return false; // /kill means it
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack stack = player.getItemInHand(hand);
-            if (!(stack.getItem() instanceof DeathInsuranceItem) || player.getCooldowns().isOnCooldown(stack)) continue;
+            if (!(stack.getItem() instanceof DeathInsuranceItem) || player.getCooldowns().isOnCooldown(stack.getItem())) continue;
 
             PocketWatchRewinder.Result result = PocketWatchRewinder.startFromDeath(player);
             if (result == PocketWatchRewinder.Result.NO_HISTORY) return false;
@@ -47,9 +46,9 @@ public class DeathInsuranceItem extends Item {
             if (result == PocketWatchRewinder.Result.STARTED) {
                 int cooldown = Math.max(0, ChronoFieldConfig.get().deathInsuranceCooldownTicks);
                 if (!player.isCreative() && cooldown > 0) {
-                    player.getCooldowns().addCooldown(stack, cooldown);
+                    player.getCooldowns().addCooldown(stack.getItem(), cooldown);
                 }
-                player.sendOverlayMessage(Component.translatable("message.chronofield.insurance_triggered"));
+                player.displayClientMessage(Component.translatable("message.chronofield.insurance_triggered"), true);
             }
             return true;
         }
@@ -57,9 +56,9 @@ public class DeathInsuranceItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay, Consumer<Component> tooltipAdder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
         int cdSecs = Math.max(0, ChronoFieldConfig.get().deathInsuranceCooldownTicks) / 20;
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.death_insurance.desc1").withStyle(ChatFormatting.AQUA));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.death_insurance.desc2", cdSecs).withStyle(ChatFormatting.GRAY));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.death_insurance.desc1").withStyle(ChatFormatting.AQUA));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.death_insurance.desc2", cdSecs).withStyle(ChatFormatting.GRAY));
     }
 }

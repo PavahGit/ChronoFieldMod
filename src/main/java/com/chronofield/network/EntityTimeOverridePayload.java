@@ -4,7 +4,7 @@ import com.chronofield.ChronoFieldMod;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * S2C payload syncing per-entity temporal overrides to nearby clients:
@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
  */
 public record EntityTimeOverridePayload(int entityId, float scale, int remainingTicks, boolean linked) implements CustomPacketPayload {
     public static final Type<EntityTimeOverridePayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "entity_time_override")
+            ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, "entity_time_override")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, EntityTimeOverridePayload> STREAM_CODEC =

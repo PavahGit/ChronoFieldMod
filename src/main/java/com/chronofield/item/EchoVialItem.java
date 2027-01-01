@@ -6,14 +6,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
-import java.util.function.Consumer;
+import java.util.List;
 
 /**
  * Echo Vial: portable bottle storing up to 4 recorded 5-second Echo clones.
@@ -26,17 +26,18 @@ public class EchoVialItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack chronofield$handStack = player.getItemInHand(hand);
         ItemStack stack = player.getItemInHand(hand);
         if (!(player instanceof ServerPlayer serverPlayer)) {
-            return InteractionResult.SUCCESS;
+            return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
         }
         if (player.isShiftKeyDown()) {
             EchoVials.handleSneakUse(serverPlayer, stack);
         } else {
             EchoVials.tryPlayVial(serverPlayer, stack);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResultHolder.sidedSuccess(chronofield$handStack, level.isClientSide());
     }
 
     @Override
@@ -45,12 +46,11 @@ public class EchoVialItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay tooltipDisplay,
-                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipAdder, TooltipFlag flag) {
         int count = EchoVials.getTrackCount(stack);
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.echo_vial.slots",
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.echo_vial.slots",
                 count, EchoVials.MAX_SLOTS_PER_VIAL).withStyle(count > 0 ? ChatFormatting.AQUA : ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.echo_vial.use").withStyle(ChatFormatting.GRAY));
-        tooltipAdder.accept(Component.translatable("tooltip.chronofield.echo_vial.record").withStyle(ChatFormatting.GRAY));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.echo_vial.use").withStyle(ChatFormatting.GRAY));
+        tooltipAdder.add(Component.translatable("tooltip.chronofield.echo_vial.record").withStyle(ChatFormatting.GRAY));
     }
 }

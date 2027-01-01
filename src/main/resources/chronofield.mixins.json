@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "com.chronofield.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ServerLevelMixin",
     "LevelMixin",
@@ -16,10 +16,10 @@
     "LivingEntityAccessor",
     "IronGolemAccessor",
     "WalkAnimationStateAccessor",
-    "SwingStateAccessor",
     "ServerGamePacketListenerImplMixin",
     "EntitySaveMixin",
     "LivingEntityMixin",
+    "PlayerMixin",
     "HopperBlockEntityMixin",
     "LevelAccessorMixin",
     "BasePressurePlateBlockMixin",

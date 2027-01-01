@@ -117,7 +117,9 @@ public final class GateIllusions {
             illusion.near = false;
             apply(level, illusion);
         }
-        for (BlockPos pos : BlockPos.betweenClosed(reach)) {
+        for (BlockPos pos : BlockPos.betweenClosed(
+                net.minecraft.util.Mth.floor(reach.minX), net.minecraft.util.Mth.floor(reach.minY), net.minecraft.util.Mth.floor(reach.minZ),
+                net.minecraft.util.Mth.floor(reach.maxX), net.minecraft.util.Mth.floor(reach.maxY), net.minecraft.util.Mth.floor(reach.maxZ))) {
             Illusion illusion = ILLUSIONS.get(pos.asLong());
             if (illusion == null || illusion.near) continue;
             illusion.near = true;

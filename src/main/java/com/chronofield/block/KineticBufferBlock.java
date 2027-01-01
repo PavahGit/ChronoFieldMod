@@ -35,7 +35,16 @@ import java.util.Locale;
  * with no timeout, then launches the next living entity touching its active face (even through
  * thin covers like carpets or pressure plates). Sneak + Right-Click clears stored momentum.
  */
+import com.mojang.serialization.MapCodec;
+
 public class KineticBufferBlock extends BaseEntityBlock {
+    public static final MapCodec<KineticBufferBlock> CODEC = simpleCodec(KineticBufferBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty CHARGED = BooleanProperty.create("charged");
 
@@ -80,7 +89,7 @@ public class KineticBufferBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
+    public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
         if (level instanceof ServerLevel serverLevel
                 && state.getValue(FACING) == Direction.UP
                 && entity instanceof LivingEntity living
@@ -98,7 +107,7 @@ public class KineticBufferBlock extends BaseEntityBlock {
     @Override
     protected void onProjectileHit(Level level, BlockState state, BlockHitResult hit, Projectile projectile) {
         if (!(level instanceof ServerLevel serverLevel)) return;
-        if (projectile.typeHolder().is(com.chronofield.core.ChronoFieldTags.IMMUNE_ENTITIES)) return;
+        if (projectile.getType().builtInRegistryHolder().is(com.chronofield.core.ChronoFieldTags.IMMUNE_ENTITIES)) return;
         Direction facing = state.getValue(FACING);
         if (hit.getDirection() != facing) return;
         BlockPos frontPos = hit.getBlockPos().relative(facing);
@@ -110,10 +119,10 @@ public class KineticBufferBlock extends BaseEntityBlock {
         double speed = KineticBufferBlockEntity.speedFromProjectile(projectile.getDeltaMovement().length());
         if (speed <= 0.0) return;
         be.chargeFrom(serverLevel, state, speed, projectile.getUUID(), KineticBufferBlockEntity.OBJ_ARM_GRACE_TICKS);
-        if (!(projectile instanceof net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile)) {
+        if (!(projectile instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile)) {
             projectile.setDeltaMovement(0.0, 0.0, 0.0);
-            projectile.needsSync = true;
-            projectile.syncVelocity = true;
+            projectile.hasImpulse = true;
+            projectile.hurtMarked = true;
         }
     }
 
@@ -126,13 +135,13 @@ public class KineticBufferBlock extends BaseEntityBlock {
             if (player.isShiftKeyDown()) {
                 clearWithMessage(serverLevel, state, player, be);
             } else if (be.isCharged()) {
-                player.sendOverlayMessage(Component.translatable(
+                player.displayClientMessage(Component.translatable(
                         "message.chronofield.buffer_charged",
                         String.format(Locale.ROOT, "%.2f", be.getStoredSpeed()),
                         state.getValue(FACING).getSerializedName()
-                ));
+                ), true);
             } else {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.buffer_empty"));
+                player.displayClientMessage(Component.translatable("message.chronofield.buffer_empty"), true);
             }
         }
         return InteractionResult.SUCCESS;
@@ -143,9 +152,9 @@ public class KineticBufferBlock extends BaseEntityBlock {
     ) {
         if (be.isCharged()) {
             be.clearCharge(level, state);
-            player.sendOverlayMessage(Component.translatable("message.chronofield.buffer_cleared"));
+            player.displayClientMessage(Component.translatable("message.chronofield.buffer_cleared"), true);
         } else {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.buffer_empty"));
+            player.displayClientMessage(Component.translatable("message.chronofield.buffer_empty"), true);
         }
         return InteractionResult.SUCCESS;
     }
@@ -156,7 +165,7 @@ public class KineticBufferBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof KineticBufferBlockEntity be) {
             return be.getComparatorOutput();
         }

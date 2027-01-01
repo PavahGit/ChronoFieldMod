@@ -19,12 +19,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -123,7 +123,7 @@ public final class TemporalRiftSpawner {
         if (!cfg.enableTemporalRifts || cfg.maxRiftsPerDimension <= 0) {
             return new RiftForecast(REASON_DISABLED, 0.0f, rewinds, interval, ticksUntil);
         }
-        if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MONSTERS)) {
+        if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
             return new RiftForecast(REASON_PEACEFUL_OR_NO_SPAWN, 0.0f, rewinds, interval, ticksUntil);
         }
         if (field.isCreativeMode() || field.isStructurePowered() || field.isTemporary()) {
@@ -161,7 +161,7 @@ public final class TemporalRiftSpawner {
         ChronoFieldConfig cfg = ChronoFieldConfig.get();
         if (!cfg.enableTemporalRifts) return;
         if (gameTime % checkIntervalTicks() != 0L) return;
-        if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MONSTERS)) return;
+        if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
 
         int activeRifts = 0;
         for (ChronoField field : manager.getAllFields()) {
@@ -233,20 +233,20 @@ public final class TemporalRiftSpawner {
         level.playSound(null, center.x, center.y, center.z, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.8f, 1.6f);
 
         // Spawn 1 Enderman-scale Chronophage strictly inside the Rift on a spot with 3-block vertical headroom
-        if (level.getDifficulty() != Difficulty.PEACEFUL && level.getGameRules().get(GameRules.SPAWN_MONSTERS)) {
+        if (level.getDifficulty() != Difficulty.PEACEFUL && level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
             RandomSource rand = level.getRandom();
             ServerPlayer avoid = survivalPlayerNear(level, center, baseRadius + PLAYER_RANGE);
             var spot = ChronophageSpawner.findTallSpotInside(level, rift, avoid);
             if (spot == null && avoid != null) {
                 spot = ChronophageSpawner.findTallSpotInside(level, rift, null);
             }
-            ChronophageEntity mob = ModRegistry.CHRONOPHAGE_ENTITY.create(level, EntitySpawnReason.EVENT);
+            ChronophageEntity mob = ModRegistry.CHRONOPHAGE_ENTITY.create(level);
             if (mob != null) {
                 double sx = spot != null ? spot.getX() + 0.5 : center.x;
                 double sy = spot != null ? spot.getY() : center.y;
                 double sz = spot != null ? spot.getZ() + 0.5 : center.z;
-                mob.snapTo(sx, sy, sz, rand.nextFloat() * 360.0f, 0.0f);
-                mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.EVENT, null);
+                mob.moveTo(sx, sy, sz, rand.nextFloat() * 360.0f, 0.0f);
+                mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.EVENT, null);
                 mob.setBoundFieldId(rift.getId());
                 if (sourceAnchorField != null && sourceAnchorField.getAnchorPos() != null) {
                     mob.setAnchor(sourceAnchorField.getAnchorPos());
@@ -258,7 +258,7 @@ public final class TemporalRiftSpawner {
         double notifySq = 48.0 * 48.0;
         for (ServerPlayer player : level.players()) {
             if (!player.isCreative() && player.position().distanceToSqr(center) <= notifySq) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.rift_opened"));
+                player.displayClientMessage(Component.translatable("message.chronofield.rift_opened"), true);
             }
         }
         return rift;
@@ -299,7 +299,7 @@ public final class TemporalRiftSpawner {
         book.enchant(holder, 1);
         spawnDrop(level, center, book);
 
-        player.sendOverlayMessage(Component.translatable("message.chronofield.rift_collapsed"));
+        player.displayClientMessage(Component.translatable("message.chronofield.rift_collapsed"), true);
         return true;
     }
 

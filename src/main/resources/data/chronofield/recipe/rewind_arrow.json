@@ -7,8 +7,12 @@
     " A "
   ],
   "key": {
-    "A": "minecraft:arrow",
-    "X": "minecraft:clock"
+    "A": {
+      "item": "minecraft:arrow"
+    },
+    "X": {
+      "item": "minecraft:clock"
+    }
   },
   "result": {
     "id": "chronofield:rewind_arrow",

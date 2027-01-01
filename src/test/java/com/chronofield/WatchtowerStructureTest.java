@@ -8,7 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.NoiseColumn;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -91,26 +91,27 @@ class WatchtowerStructureTest {
     }
 
     @Test
-    void dryColumnHandlesNullSolidSentinelInMc264() {
-        // Dry solid column (NoiseColumn.SOLID is null in MC 26.4 -> must NOT throw NPE!)
-        NoiseColumn dry = new NoiseColumn(0, 128);
-        dry.setSolid(64);
-        assertNull(dry.getBlock(64), "Expected MC 26.4 NoiseColumn.SOLID sentinel to be null");
+    void dryColumnChecksSolidGroundAndAirAbove() {
+        var dryStates = new net.minecraft.world.level.block.state.BlockState[128];
+        dryStates[64] = Blocks.STONE.defaultBlockState();
+        NoiseColumn dry = new NoiseColumn(0, dryStates);
         assertTrue(WatchtowerStructure.isDryColumn(dry, 0, 128));
 
         // Submerged column with fluid above solid ground -> rejected
-        NoiseColumn water = new NoiseColumn(0, 128);
-        water.setSolid(55);
-        water.setFluid(62, Blocks.WATER.defaultBlockState());
+        var waterStates = new net.minecraft.world.level.block.state.BlockState[128];
+        waterStates[55] = Blocks.STONE.defaultBlockState();
+        waterStates[62] = Blocks.WATER.defaultBlockState();
+        NoiseColumn water = new NoiseColumn(0, waterStates);
         assertFalse(WatchtowerStructure.isDryColumn(water, 0, 128));
 
         // Empty void column -> rejected
-        NoiseColumn empty = new NoiseColumn(0, 128);
+        NoiseColumn empty = new NoiseColumn(0, new net.minecraft.world.level.block.state.BlockState[128]);
         assertFalse(WatchtowerStructure.isDryColumn(empty, 0, 128));
 
         // Solid block right at top ceiling (no air above inside world height) -> rejected
-        NoiseColumn ceiling = new NoiseColumn(0, 128);
-        ceiling.setSolid(127);
+        var ceilingStates = new net.minecraft.world.level.block.state.BlockState[128];
+        ceilingStates[127] = Blocks.STONE.defaultBlockState();
+        NoiseColumn ceiling = new NoiseColumn(0, ceilingStates);
         assertFalse(WatchtowerStructure.isDryColumn(ceiling, 0, 128));
     }
 
@@ -121,10 +122,10 @@ class WatchtowerStructureTest {
             try (InputStream in = WatchtowerStructureTest.class.getResourceAsStream(path)) {
                 assertNotNull(in, "Missing structure resource: " + path);
                 CompoundTag root = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
-                assertEquals(5136, root.getIntOr("DataVersion", -1));
-                assertEquals(3, root.getListOrEmpty("size").size());
-                assertFalse(root.getListOrEmpty("palette").isEmpty());
-                assertFalse(root.getListOrEmpty("blocks").isEmpty());
+                assertEquals(3955, com.chronofield.core.NbtCompat.getInt(root, "DataVersion", -1));
+                assertEquals(3, com.chronofield.core.NbtCompat.getList(root, "size").size());
+                assertFalse(com.chronofield.core.NbtCompat.getList(root, "palette").isEmpty());
+                assertFalse(com.chronofield.core.NbtCompat.getList(root, "blocks").isEmpty());
             }
         }
 

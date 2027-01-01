@@ -29,8 +29,8 @@ public abstract class ItemEntityMixin {
     @Inject(method = "tryToMerge", at = @At("HEAD"), cancellable = true)
     private void chronofield$keepPlayerDropsApart(ItemEntity other, CallbackInfo ci) {
         ItemEntity self = (ItemEntity) (Object) this;
-        if (self.entityTags().contains(ChronoFieldTags.PLAYER_DROP)
-                != other.entityTags().contains(ChronoFieldTags.PLAYER_DROP)) {
+        if (self.getTags().contains(ChronoFieldTags.PLAYER_DROP)
+                != other.getTags().contains(ChronoFieldTags.PLAYER_DROP)) {
             ci.cancel();
         }
     }

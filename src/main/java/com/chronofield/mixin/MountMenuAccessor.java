@@ -1,12 +1,12 @@
 package com.chronofield.mixin;
 
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.inventory.AbstractMountInventoryMenu;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.inventory.HorseInventoryMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(AbstractMountInventoryMenu.class)
+@Mixin(HorseInventoryMenu.class)
 public interface MountMenuAccessor {
-    @Accessor("mount")
-    LivingEntity chronofield$getMount();
+    @Accessor("horse")
+    AbstractHorse chronofield$getMount();
 }

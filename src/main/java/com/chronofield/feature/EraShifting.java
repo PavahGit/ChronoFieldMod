@@ -54,7 +54,7 @@ public final class EraShifting {
     private static final int MAX_CHANGES_PER_TICK = 400;
     private static final long MAX_NANOS_PER_TICK = 2_500_000L;
     private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
-            | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+            | Block.UPDATE_SUPPRESS_DROPS;
     private static final double MESSAGE_RANGE = 16.0;
     private static final int LISTED_MISSING = 3;
     private static final int EDGE_PARTICLES = 6;
@@ -90,11 +90,11 @@ public final class EraShifting {
     /** The region as it stands, or null (with a message) if the player may not take it. */
     @Nullable
     public static EraStorage<BlockState> snapshot(ServerPlayer player, EraShifterBlockEntity shifter) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos center = shifter.getBlockPos();
         EraRegion region = shifter.region();
         if (!isLoaded(level, center, region)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.era_unloaded"));
+            player.displayClientMessage(Component.translatable("message.chronofield.era_unloaded"), true);
             return null;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -102,7 +102,7 @@ public final class EraShifting {
         for (int i = 0; i < region.layerArea(); i++) {
             region.position(center, i, pos).setY(center.getY());
             if (!level.mayInteract(player, pos)) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.era_protected"));
+                player.displayClientMessage(Component.translatable("message.chronofield.era_protected"), true);
                 return null;
             }
         }
@@ -210,7 +210,8 @@ public final class EraShifting {
             return isOpen(manager, halves.chronofield$getContainer1()) && isOpen(manager, halves.chronofield$getContainer2());
         }
         if (container instanceof RandomizableContainer loot && loot.getLootTable() != null) return false;
-        if (container instanceof BaseContainerBlockEntity locked && locked.isLocked()) return false;
+        if (container instanceof BaseContainerBlockEntity locked && locked.getLevel() != null
+                && locked.saveWithoutMetadata(locked.getLevel().registryAccess()).contains("Lock")) return false;
         // A Loop would give back what was taken
         return !(container instanceof BlockEntity be && inLoop(manager, be.getBlockPos()));
     }
@@ -278,7 +279,7 @@ public final class EraShifting {
     }
 
     private static boolean isMovable(ServerLevel level, BlockPos pos, BlockState world, BlockState stored) {
-        return level.isInsideBuildHeight(pos)
+        return !level.isOutsideBuildHeight(pos)
                 && EraRules.isEligible(world) && EraRules.isEligible(stored)
                 && !world.is(ChronoFieldTags.ERA_SHIFTER_BLACKLIST) && !stored.is(ChronoFieldTags.ERA_SHIFTER_BLACKLIST)
                 && !inLoop(ChronoFieldManager.getIfPresent(level), pos);
@@ -429,7 +430,7 @@ public final class EraShifting {
 
     private static void tell(ServerLevel level, BlockPos center, Component message) {
         for (ServerPlayer player : level.players()) {
-            if (player.blockPosition().closerThan(center, MESSAGE_RANGE)) player.sendOverlayMessage(message);
+            if (player.blockPosition().closerThan(center, MESSAGE_RANGE)) player.displayClientMessage(message, true);
         }
     }
 }

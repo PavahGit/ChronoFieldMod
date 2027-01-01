@@ -7,10 +7,18 @@
     "SSS"
   ],
   "key": {
-    "R": "minecraft:redstone",
-    "C": "minecraft:clock",
-    "Q": "minecraft:quartz",
-    "S": "minecraft:stone"
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "S": {
+      "item": "minecraft:stone"
+    }
   },
   "result": {
     "id": "chronofield:chrono_recorder",

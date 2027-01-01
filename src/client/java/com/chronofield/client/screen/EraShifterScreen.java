@@ -5,7 +5,7 @@ import com.chronofield.network.OpenEraScreenPayload;
 import com.chronofield.network.UpdateEraPayload;
 import com.chronofield.registry.ModRegistry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -130,17 +130,17 @@ public class EraShifterScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         int cx = width / 2;
         int panelTop = top - 18;
         int panelHeight = ROWS * ROW_STEP + 22;
         graphics.fill(cx - WIDTH / 2 - 8, panelTop, cx + WIDTH / 2 + 8, panelTop + panelHeight, 0xDC0B1220);
-        graphics.outline(cx - WIDTH / 2 - 8, panelTop, WIDTH + 16, panelHeight, 0xFF38BDF8);
-        graphics.centeredText(font, title, cx, panelTop + 6, 0xFF38BDF8);
+        graphics.renderOutline(cx - WIDTH / 2 - 8, panelTop, WIDTH + 16, panelHeight, 0xFF38BDF8);
+        graphics.drawCenteredString(font, title, cx, panelTop + 6, 0xFF38BDF8);
         String status = data.sweeping() ? "sweeping" : data.hasEra() ? "saved" : "empty";
-        graphics.centeredText(font, Component.translatable("gui.chronofield.era.status." + status),
+        graphics.drawCenteredString(font, Component.translatable("gui.chronofield.era.status." + status),
                 cx, top + 4 * ROW_STEP + 6, 0xFFE8D27A);
-        super.extractRenderState(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

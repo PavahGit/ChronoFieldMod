@@ -4,12 +4,10 @@ import com.chronofield.registry.ModAdvancements;
 import com.chronofield.registry.ModEnchantments;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.particles.ExplosionParticleInfo;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -38,7 +36,7 @@ public final class FrozenExplosions {
     /** What ServerLevel#explode was called with, minus the source entity: it may be gone when the explosion resumes. */
     public record Call(Vec3 center, float radius, boolean fire, Level.ExplosionInteraction interaction,
                        @Nullable ParticleOptions smallParticles, @Nullable ParticleOptions largeParticles,
-                       WeightedList<ExplosionParticleInfo> blockParticles, @Nullable Holder<SoundEvent> sound) {
+                       @Nullable Holder<SoundEvent> sound) {
     }
 
     /** One explosion in progress, kept on its ServerExplosion while it runs. */
@@ -219,7 +217,7 @@ public final class FrozenExplosions {
             replayMask = h.mask();
             try {
                 level.explode(null, null, null, c.center().x, c.center().y, c.center().z, c.radius(), c.fire(),
-                        c.interaction(), c.smallParticles(), c.largeParticles(), c.blockParticles(), c.sound());
+                        c.interaction(), c.smallParticles(), c.largeParticles(), c.sound());
             } finally {
                 replayMask = null;
                 nextContext = null;

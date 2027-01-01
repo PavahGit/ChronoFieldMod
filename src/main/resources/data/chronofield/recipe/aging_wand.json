@@ -7,9 +7,15 @@
     "S  "
   ],
   "key": {
-    "A": "minecraft:amethyst_shard",
-    "B": "minecraft:bone_meal",
-    "S": "minecraft:stick"
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "B": {
+      "item": "minecraft:bone_meal"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
   },
   "result": {
     "id": "chronofield:aging_wand",

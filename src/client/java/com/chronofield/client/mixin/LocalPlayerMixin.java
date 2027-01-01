@@ -37,7 +37,7 @@ public abstract class LocalPlayerMixin {
         double scale = ClientFieldCache.localPlayerTimeScale(self);
         if (scale <= 0.0) {
             self.setDeltaMovement(Vec3.ZERO);
-            self.fallDistance = 0.0;
+            self.fallDistance = 0.0f;
             self.setSprinting(false);
             ci.cancel();
         }
@@ -58,7 +58,7 @@ public abstract class LocalPlayerMixin {
     private void chronofield$compensateAirDrag(CallbackInfo ci) {
         LocalPlayer self = (LocalPlayer) (Object) this;
         double scale = ClientFieldCache.localPlayerTimeScale(self);
-        boolean jumpNow = self.input != null && self.input.keyPresses != null && self.input.keyPresses.jump();
+        boolean jumpNow = self.input != null && self.input.jumping;
         if (self.onGround() || self.getAbilities().flying || self.isInWater() || self.isInLava()
                 || self.onClimbable() || self.isPassenger()) {
             this.chronofield$releasedJumpInAir = false;

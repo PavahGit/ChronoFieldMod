@@ -13,14 +13,14 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.LevelEvent;
@@ -69,7 +69,7 @@ public final class ChronoGates {
             }
             int flags = (player.isShiftKeyDown() ? GateRecording.SNEAKING : 0)
                     | (player.isSprinting() ? GateRecording.SPRINTING : 0)
-                    | (player.isSwinging() ? GateRecording.SWINGING : 0)
+                    | (player.swinging ? GateRecording.SWINGING : 0)
                     | (player.isFallFlying() ? GateRecording.GLIDING : 0);
             return new GateRecording.Pose((float) (player.getX() - origin.getX()), (float) (player.getY() - origin.getY()),
                     (float) (player.getZ() - origin.getZ()), player.getYRot(), player.getXRot(), flags, heldId);
@@ -146,8 +146,7 @@ public final class ChronoGates {
             }
             if (digging != null) {
                 Vec3 out = entity.getEyePosition().subtract(Vec3.atCenterOf(digging));
-                level.levelEvent(null, tick % DIG_SOUND_TICKS == 0 ? LevelEvent.PARTICLES_AND_SOUND_DESTROY_PROGRESS
-                        : LevelEvent.PARTICLES_DESTROY_PROGRESS, digging, Direction.getApproximateNearest(out).ordinal());
+                level.levelEvent(null, 2001, digging, net.minecraft.world.level.block.Block.getId(level.getBlockState(digging)));
             }
         }
     }
@@ -202,10 +201,10 @@ public final class ChronoGates {
                 && level.isLoaded(first.pos())
                 && level.getBlockEntity(first.pos()) instanceof ChronoGateBlockEntity start && start.partner() == null) {
             ChronoGateBlockEntity.pair(start, gate);
-            player.sendOverlayMessage(Component.translatable("message.chronofield.gate_paired"));
+            player.displayClientMessage(Component.translatable("message.chronofield.gate_paired"), true);
         } else {
             PENDING.put(player.getUUID(), GlobalPos.of(level.dimension(), pos.immutable()));
-            player.sendOverlayMessage(Component.translatable("message.chronofield.gate_first"));
+            player.displayClientMessage(Component.translatable("message.chronofield.gate_first"), true);
         }
     }
 
@@ -236,12 +235,12 @@ public final class ChronoGates {
         Track track = TRACKS.computeIfAbsent(GlobalPos.of(level.dimension(), pos), key -> new Track(finish));
         UUID id = player.getUUID();
         if (track.runs.size() >= MAX_RUNS && !track.runs.containsKey(id)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.gate_full"));
+            player.displayClientMessage(Component.translatable("message.chronofield.gate_full"), true);
             return;
         }
         track.endRun(id);
         long now = level.getServer().getTickCount();
-        Run run = new Run(now, player.getGameProfile().name());
+        Run run = new Run(now, player.getGameProfile().getName());
         run.recording.add(0, run.pose(player, pos));
         track.runs.put(id, run);
         GateRecording best = gate.best();
@@ -353,7 +352,7 @@ public final class ChronoGates {
             }
             if (elapsed > 0 && elapsed % GateRecording.FRAME_TICKS == 0) run.recording.add(elapsed, run.pose(player, start));
             if (elapsed % HUD_INTERVAL == 0) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.gate_time", GateMath.formatTime(elapsed)));
+                player.displayClientMessage(Component.translatable("message.chronofield.gate_time", GateMath.formatTime(elapsed)), true);
             }
         }
         if (aborted != null) aborted.forEach(track::endRun);
@@ -399,12 +398,12 @@ public final class ChronoGates {
         }
         boolean fresh = ghost.entity == null || ghost.entity.isRemoved();
         if (fresh) {
-            ghost.entity = ModRegistry.ECHO_PHANTOM_ENTITY.create(level, EntitySpawnReason.EVENT);
+            ghost.entity = ModRegistry.ECHO_PHANTOM_ENTITY.create(level);
             if (ghost.entity == null) return;
             ghost.entity.makeGateGhost(ghost.label);
         }
-        Identifier id = pose.item().isEmpty() ? null : Identifier.tryParse(pose.item());
-        Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.getValue(id);
+        ResourceLocation id = pose.item().isEmpty() ? null : ResourceLocation.tryParse(pose.item());
+        Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
         ghost.entity.applyGhostPose(at, pose, item);
         if (fresh) level.addFreshEntity(ghost.entity);
         ghost.hit(level, start, tick, fresh);

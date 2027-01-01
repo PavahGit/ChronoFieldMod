@@ -49,7 +49,7 @@ import com.chronofield.item.RiftBarometerItem;
 import com.chronofield.loop.EchoPhantomEntity;
 import com.chronofield.worldgen.WatchtowerStructure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
-import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.ChatFormatting;
@@ -58,7 +58,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -72,11 +72,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.component.TooltipDisplay;
+import java.util.List;
 import java.util.Locale;
-import java.util.function.Consumer;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -205,8 +205,8 @@ public final class ModRegistry {
 
     private ModRegistry() {}
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ChronoFieldMod.MOD_ID, path);
     }
 
     private static ResourceKey<Block> blockKey(String path) {
@@ -227,12 +227,11 @@ public final class ModRegistry {
                 BuiltInRegistries.BLOCK,
                 CHRONO_ANCHOR_BLOCK_KEY,
                 new ChronoAnchorBlock(BlockBehaviour.Properties.of()
-                        .setId(CHRONO_ANCHOR_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_CYAN)
                         .strength(4.5f, 3600000.0f)
-                        .pushReaction(PushReaction.IMMOVEABLE)
+                        .pushReaction(PushReaction.BLOCK)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.METAL)
+                        .sound(SoundType.METAL)
                         .lightLevel(state -> state.getValue(ChronoAnchorBlock.ACTIVE) ? 10 : 2))
         );
 
@@ -240,11 +239,10 @@ public final class ModRegistry {
                 BuiltInRegistries.BLOCK,
                 TEMPORAL_CAPACITOR_BLOCK_KEY,
                 new TemporalCapacitorBlock(BlockBehaviour.Properties.of()
-                        .setId(TEMPORAL_CAPACITOR_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_PURPLE)
                         .strength(3.5f, 9.0f)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.AMETHYST_BLOCK)
+                        .sound(SoundType.AMETHYST)
                         .lightLevel(state -> state.getValue(TemporalCapacitorBlock.CHARGED) ? 8 : 1))
         );
 
@@ -252,189 +250,159 @@ public final class ModRegistry {
                 BuiltInRegistries.BLOCK,
                 FLUX_RELAY_BLOCK_KEY,
                 new FluxRelayBlock(BlockBehaviour.Properties.of()
-                        .setId(FLUX_RELAY_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_PURPLE)
                         .strength(3.0f, 9.0f)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.AMETHYST_BLOCK)
+                        .sound(SoundType.AMETHYST)
                         .lightLevel(state -> state.getValue(FluxRelayBlock.ACTIVE) ? 9 : 2))
         );
 
         CHRONO_RECORDER_BLOCK = Registry.register(BuiltInRegistries.BLOCK, CHRONO_RECORDER_BLOCK_KEY,
                 new ChronoRecorderBlock(BlockBehaviour.Properties.of()
-                        .setId(CHRONO_RECORDER_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_RED)
                         .strength(2.0f, 6.0f)
-                        .pushReaction(PushReaction.IMMOVEABLE)
-                        .sound(BlockSoundSets.COPPER)));
+                        .pushReaction(PushReaction.BLOCK)
+                        .sound(SoundType.COPPER)));
         TEMPORAL_SENSOR_BLOCK = Registry.register(BuiltInRegistries.BLOCK, TEMPORAL_SENSOR_BLOCK_KEY,
                 new TemporalSensorBlock(BlockBehaviour.Properties.of()
-                        .setId(TEMPORAL_SENSOR_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_PURPLE)
                         .strength(2.0f, 6.0f)
-                        .pushReaction(PushReaction.IMMOVEABLE)
-                        .sound(BlockSoundSets.AMETHYST_BLOCK)
+                        .pushReaction(PushReaction.BLOCK)
+                        .sound(SoundType.AMETHYST)
                         .lightLevel(state -> state.getValue(TemporalSensorBlock.POWER) > 0 ? 5 : 0)));
 
         PHASE_BLOCK = Registry.register(BuiltInRegistries.BLOCK, PHASE_BLOCK_KEY,
                 new PhaseBlock(BlockBehaviour.Properties.of()
-                        .setId(PHASE_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_PURPLE)
                         .strength(2.0f, 6.0f)
-                        .pushReaction(PushReaction.IMMOVEABLE)
+                        .pushReaction(PushReaction.BLOCK)
                         .isRedstoneConductor((state, level, pos) -> false)
-                        .sound(BlockSoundSets.AMETHYST_BLOCK)));
+                        .sound(SoundType.AMETHYST)));
 
         CHRONO_GATE_BLOCK = Registry.register(BuiltInRegistries.BLOCK, CHRONO_GATE_BLOCK_KEY,
                 new ChronoGateBlock(BlockBehaviour.Properties.of()
-                        .setId(CHRONO_GATE_BLOCK_KEY)
                         .mapColor(MapColor.METAL)
                         .strength(2.0f, 6.0f)
-                        .pushReaction(PushReaction.IMMOVEABLE)
+                        .pushReaction(PushReaction.BLOCK)
                         .noOcclusion()
-                        .sound(BlockSoundSets.COPPER)));
+                        .sound(SoundType.COPPER)));
 
         ERA_SHIFTER_BLOCK = Registry.register(BuiltInRegistries.BLOCK, ERA_SHIFTER_BLOCK_KEY,
                 new EraShifterBlock(BlockBehaviour.Properties.of()
-                        .setId(ERA_SHIFTER_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_PURPLE)
                         .strength(3.0f, 6.0f)
                         .requiresCorrectToolForDrops()
-                        .pushReaction(PushReaction.IMMOVEABLE)
-                        .sound(BlockSoundSets.COPPER)));
+                        .pushReaction(PushReaction.BLOCK)
+                        .sound(SoundType.COPPER)));
 
         PROJECTILE_REDIRECTOR_BLOCK = Registry.register(BuiltInRegistries.BLOCK, PROJECTILE_REDIRECTOR_BLOCK_KEY,
                 new ProjectileRedirectorBlock(BlockBehaviour.Properties.of()
-                        .setId(PROJECTILE_REDIRECTOR_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_CYAN)
                         .strength(3.0f, 6.0f)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.COPPER)));
+                        .sound(SoundType.COPPER)));
 
         ECHO_PLATFORM_BLOCK = Registry.register(BuiltInRegistries.BLOCK, ECHO_PLATFORM_BLOCK_KEY,
                 new EchoPlatformBlock(BlockBehaviour.Properties.of()
-                        .setId(ECHO_PLATFORM_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_LIGHT_BLUE)
                         .strength(0.3f, 6.0f)
                         .noOcclusion()
                         .noLootTable()
-                        .pushReaction(PushReaction.POPPED)
-                        .sound(BlockSoundSets.AMETHYST_BLOCK)
+                        .pushReaction(PushReaction.DESTROY)
+                        .sound(SoundType.AMETHYST)
                         .lightLevel(state -> Math.max(2, 7 - state.getValue(EchoPlatformBlock.STAGE)))));
 
         KINETIC_BUFFER_BLOCK = Registry.register(BuiltInRegistries.BLOCK, KINETIC_BUFFER_BLOCK_KEY,
                 new KineticBufferBlock(BlockBehaviour.Properties.of()
-                        .setId(KINETIC_BUFFER_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_ORANGE)
                         .strength(3.0f, 6.0f)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.COPPER)
+                        .sound(SoundType.COPPER)
                         .lightLevel(state -> state.getValue(KineticBufferBlock.CHARGED) ? 9 : 1)));
 
         CHRONO_RUNE_BLOCK = Registry.register(BuiltInRegistries.BLOCK, CHRONO_RUNE_BLOCK_KEY,
                 new ChronoRuneBlock(BlockBehaviour.Properties.of()
-                        .setId(CHRONO_RUNE_BLOCK_KEY)
                         .mapColor(MapColor.COLOR_PURPLE)
                         .strength(2.0f, 9.0f)
                         .noOcclusion()
-                        .noCollision()
-                        .pushReaction(PushReaction.POPPED)
+                        .noCollission()
+                        .pushReaction(PushReaction.DESTROY)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.AMETHYST_BLOCK)
+                        .sound(SoundType.AMETHYST)
                         .lightLevel(state -> state.getValue(ChronoRuneBlock.READY) ? 8 : 2)));
 
         TEMPORAL_BELL_BLOCK = Registry.register(BuiltInRegistries.BLOCK, TEMPORAL_BELL_BLOCK_KEY,
                 new TemporalBellBlock(BlockBehaviour.Properties.of()
-                        .setId(TEMPORAL_BELL_BLOCK_KEY)
                         .mapColor(MapColor.GOLD)
                         .strength(4.0f, 3600000.0f)
-                        .pushReaction(PushReaction.IMMOVEABLE)
+                        .pushReaction(PushReaction.BLOCK)
                         .requiresCorrectToolForDrops()
-                        .sound(BlockSoundSets.METAL)
+                        .sound(SoundType.METAL)
                         .lightLevel(state -> state.getValue(TemporalBellBlock.RINGING) ? 12 : 2)));
 
         // 2. Items
         CHRONO_RECORDER_ITEM = Registry.register(BuiltInRegistries.ITEM, CHRONO_RECORDER_ITEM_KEY,
-                new BlockItem(CHRONO_RECORDER_BLOCK, new Item.Properties().setId(CHRONO_RECORDER_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(CHRONO_RECORDER_BLOCK, new Item.Properties()));
         TEMPORAL_SENSOR_ITEM = Registry.register(BuiltInRegistries.ITEM, TEMPORAL_SENSOR_ITEM_KEY,
-                new BlockItem(TEMPORAL_SENSOR_BLOCK, new Item.Properties().setId(TEMPORAL_SENSOR_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(TEMPORAL_SENSOR_BLOCK, new Item.Properties()));
         CHRONO_GATE_ITEM = Registry.register(BuiltInRegistries.ITEM, CHRONO_GATE_ITEM_KEY,
-                new BlockItem(CHRONO_GATE_BLOCK, new Item.Properties().setId(CHRONO_GATE_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(CHRONO_GATE_BLOCK, new Item.Properties()));
         ERA_SHIFTER_ITEM = Registry.register(BuiltInRegistries.ITEM, ERA_SHIFTER_ITEM_KEY,
-                new BlockItem(ERA_SHIFTER_BLOCK, new Item.Properties().setId(ERA_SHIFTER_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(ERA_SHIFTER_BLOCK, new Item.Properties()));
         PHASE_BLOCK_ITEM = Registry.register(BuiltInRegistries.ITEM, PHASE_BLOCK_ITEM_KEY,
-                new BlockItem(PHASE_BLOCK, new Item.Properties().setId(PHASE_BLOCK_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(PHASE_BLOCK, new Item.Properties()));
         PROJECTILE_REDIRECTOR_ITEM = Registry.register(BuiltInRegistries.ITEM, PROJECTILE_REDIRECTOR_ITEM_KEY,
-                new BlockItem(PROJECTILE_REDIRECTOR_BLOCK, new Item.Properties().setId(PROJECTILE_REDIRECTOR_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(PROJECTILE_REDIRECTOR_BLOCK, new Item.Properties()));
         KINETIC_BUFFER_ITEM = Registry.register(BuiltInRegistries.ITEM, KINETIC_BUFFER_ITEM_KEY,
-                new BlockItem(KINETIC_BUFFER_BLOCK, new Item.Properties().setId(KINETIC_BUFFER_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(KINETIC_BUFFER_BLOCK, new Item.Properties()));
         CHRONO_RUNE_ITEM = Registry.register(BuiltInRegistries.ITEM, CHRONO_RUNE_ITEM_KEY,
-                new BlockItem(CHRONO_RUNE_BLOCK, new Item.Properties().setId(CHRONO_RUNE_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(CHRONO_RUNE_BLOCK, new Item.Properties()));
         RECALL_ROD_ITEM = Registry.register(BuiltInRegistries.ITEM, RECALL_ROD_ITEM_KEY,
-                new RecallRodItem(new Item.Properties().setId(RECALL_ROD_ITEM_KEY)
-                        .durability(128)
-                        .repairable(net.minecraft.world.item.Items.AMETHYST_SHARD)
-                        .enchantable(12)));
+                new RecallRodItem(new Item.Properties().durability(128)));
         HOURGLASS_ITEM = Registry.register(BuiltInRegistries.ITEM, HOURGLASS_ITEM_KEY,
-                new HourglassItem(new Item.Properties().setId(HOURGLASS_ITEM_KEY).stacksTo(1)));
+                new HourglassItem(new Item.Properties().stacksTo(1)));
         RETURN_PEARL_ITEM = Registry.register(BuiltInRegistries.ITEM, RETURN_PEARL_ITEM_KEY,
-                new ReturnPearlItem(new Item.Properties().setId(RETURN_PEARL_ITEM_KEY)
-                        .durability(64)
-                        .repairable(Items.ENDER_PEARL)));
+                new ReturnPearlItem(new Item.Properties().durability(64)));
         AGING_WAND_ITEM = Registry.register(BuiltInRegistries.ITEM, AGING_WAND_ITEM_KEY,
-                new AgingWandItem(new Item.Properties().setId(AGING_WAND_ITEM_KEY)
-                        .durability(128)
-                        .repairable(net.minecraft.world.item.Items.AMETHYST_SHARD)
-                        .enchantable(12)));
+                new AgingWandItem(new Item.Properties().durability(128)));
         CHRONO_ARROW_ITEM = Registry.register(BuiltInRegistries.ITEM, CHRONO_ARROW_ITEM_KEY,
-                new ChronoArrowItem(new Item.Properties().setId(CHRONO_ARROW_ITEM_KEY)
-                        .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.DEFAULT_PROJECTILE)));
+                new ChronoArrowItem(new Item.Properties()));
         PARADOX_MIRROR_ITEM = Registry.register(BuiltInRegistries.ITEM, PARADOX_MIRROR_ITEM_KEY,
-                new ParadoxMirrorItem(new Item.Properties().setId(PARADOX_MIRROR_ITEM_KEY).stacksTo(1)));
+                new ParadoxMirrorItem(new Item.Properties().stacksTo(1)));
         REWIND_ARROW_ITEM = Registry.register(BuiltInRegistries.ITEM, REWIND_ARROW_ITEM_KEY,
-                new RewindArrowItem(new Item.Properties().setId(REWIND_ARROW_ITEM_KEY)
-                        .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.DEFAULT_PROJECTILE)));
+                new RewindArrowItem(new Item.Properties()));
         FAST_FORWARD_ARROW_ITEM = Registry.register(BuiltInRegistries.ITEM, FAST_FORWARD_ARROW_ITEM_KEY,
-                new FastForwardArrowItem(new Item.Properties().setId(FAST_FORWARD_ARROW_ITEM_KEY)
-                        .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.DEFAULT_PROJECTILE)));
+                new FastForwardArrowItem(new Item.Properties()));
         SYNC_ARROW_ITEM = Registry.register(BuiltInRegistries.ITEM, SYNC_ARROW_ITEM_KEY,
-                new SyncArrowItem(new Item.Properties().setId(SYNC_ARROW_ITEM_KEY)
-                        .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.DEFAULT_PROJECTILE)));
+                new SyncArrowItem(new Item.Properties()));
         TEMPORAL_BELL_ITEM = Registry.register(BuiltInRegistries.ITEM, TEMPORAL_BELL_ITEM_KEY,
-                new BlockItem(TEMPORAL_BELL_BLOCK, new Item.Properties().setId(TEMPORAL_BELL_ITEM_KEY).useBlockDescriptionPrefix()));
+                new BlockItem(TEMPORAL_BELL_BLOCK, new Item.Properties()));
         ECHO_VIAL_ITEM = Registry.register(BuiltInRegistries.ITEM, ECHO_VIAL_ITEM_KEY,
-                new EchoVialItem(new Item.Properties().setId(ECHO_VIAL_ITEM_KEY).stacksTo(1)));
+                new EchoVialItem(new Item.Properties().stacksTo(1)));
         FORESIGHT_LENS_ITEM = Registry.register(BuiltInRegistries.ITEM, FORESIGHT_LENS_ITEM_KEY,
-                new ForesightLensItem(new Item.Properties().setId(FORESIGHT_LENS_ITEM_KEY)
-                        .stacksTo(1)
-                        .equippable(net.minecraft.world.entity.EquipmentSlot.HEAD)));
+                new ForesightLensItem(new Item.Properties().stacksTo(1)));
 
         CHRONO_ANCHOR_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 CHRONO_ANCHOR_ITEM_KEY,
-                new BlockItem(CHRONO_ANCHOR_BLOCK, new Item.Properties()
-                        .setId(CHRONO_ANCHOR_ITEM_KEY)
-                        .useBlockDescriptionPrefix())
+                new BlockItem(CHRONO_ANCHOR_BLOCK, new Item.Properties())
         );
 
         TEMPORAL_CAPACITOR_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 TEMPORAL_CAPACITOR_ITEM_KEY,
-                new BlockItem(TEMPORAL_CAPACITOR_BLOCK, new Item.Properties()
-                        .setId(TEMPORAL_CAPACITOR_ITEM_KEY)
-                        .useBlockDescriptionPrefix()) {
+                new BlockItem(TEMPORAL_CAPACITOR_BLOCK, new Item.Properties()) {
                     @Override
                     public void appendHoverText(ItemStack stack, TooltipContext context,
-                                                TooltipDisplay tooltipDisplay,
-                                                Consumer<Component> tooltipAdder,
+                                                List<Component> tooltipAdder,
                                                 TooltipFlag flag) {
-                        super.appendHoverText(stack, context, tooltipDisplay, tooltipAdder, flag);
+                        super.appendHoverText(stack, context, tooltipAdder, flag);
                         double stored = TemporalCapacitorBlockEntity.getStoredFluxFromStack(stack);
                         if (stored > 0.0) {
                             double max = Math.max(100.0, ChronoFieldConfig.get().capacitorMaxFlux);
                             double clamped = Math.min(stored, max);
                             int pct = (int) Math.round((clamped / max) * 100.0);
-                            tooltipAdder.accept(Component.translatable(
+                            tooltipAdder.add(Component.translatable(
                                     "message.chronofield.capacitor_status",
                                     String.format(Locale.ROOT, "%.0f", clamped),
                                     String.format(Locale.ROOT, "%.0f", max),
@@ -448,51 +416,44 @@ public final class ModRegistry {
         FLUX_RELAY_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 FLUX_RELAY_ITEM_KEY,
-                new BlockItem(FLUX_RELAY_BLOCK, new Item.Properties()
-                        .setId(FLUX_RELAY_ITEM_KEY)
-                        .useBlockDescriptionPrefix())
+                new BlockItem(FLUX_RELAY_BLOCK, new Item.Properties())
         );
 
         PHASE_CALIPER_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 PHASE_CALIPER_ITEM_KEY,
-                new PhaseCaliperItem(new Item.Properties()
-                        .setId(PHASE_CALIPER_ITEM_KEY)
-                        .stacksTo(1))
+                new PhaseCaliperItem(new Item.Properties().stacksTo(1))
         );
 
         RIFT_BAROMETER_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 RIFT_BAROMETER_ITEM_KEY,
-                new RiftBarometerItem(new Item.Properties()
-                        .setId(RIFT_BAROMETER_ITEM_KEY)
-                        .stacksTo(1))
+                new RiftBarometerItem(new Item.Properties().stacksTo(1))
         );
 
         CHRONO_ORB_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 CHRONO_ORB_ITEM_KEY,
-                new ChronoOrbItem(new Item.Properties()
-                        .setId(CHRONO_ORB_ITEM_KEY)
-                        .stacksTo(16)
-                        .dispensed(net.minecraft.core.dispenser.DispenseBehaviorIds.DEFAULT_PROJECTILE))
+                new ChronoOrbItem(new Item.Properties().stacksTo(16))
         );
 
         POCKET_WATCH_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 POCKET_WATCH_ITEM_KEY,
-                new PocketWatchItem(new Item.Properties()
-                        .setId(POCKET_WATCH_ITEM_KEY)
-                        .stacksTo(1))
+                new PocketWatchItem(new Item.Properties().stacksTo(1))
         );
 
         DEATH_INSURANCE_ITEM = Registry.register(
                 BuiltInRegistries.ITEM,
                 DEATH_INSURANCE_ITEM_KEY,
-                new DeathInsuranceItem(new Item.Properties()
-                        .setId(DEATH_INSURANCE_ITEM_KEY)
-                        .stacksTo(1))
+                new DeathInsuranceItem(new Item.Properties().stacksTo(1))
         );
+
+        DispenserBlock.registerProjectileBehavior(CHRONO_ARROW_ITEM);
+        DispenserBlock.registerProjectileBehavior(REWIND_ARROW_ITEM);
+        DispenserBlock.registerProjectileBehavior(FAST_FORWARD_ARROW_ITEM);
+        DispenserBlock.registerProjectileBehavior(SYNC_ARROW_ITEM);
+        DispenserBlock.registerProjectileBehavior(CHRONO_ORB_ITEM);
 
         // 3. BlockEntityTypes
         CHRONO_ANCHOR_BE = Registry.register(
@@ -559,7 +520,7 @@ public final class ModRegistry {
                         .updateInterval(1)
                         .fireImmune()
                         .noSave()
-                        .build(ECHO_PHANTOM_ENTITY_KEY)
+                        .build("chronofield:echo_phantom")
         );
 
         CHRONO_ORB_ENTITY = Registry.register(
@@ -569,7 +530,7 @@ public final class ModRegistry {
                         .sized(0.25f, 0.25f)
                         .clientTrackingRange(4)
                         .updateInterval(10)
-                        .build(CHRONO_ORB_ENTITY_KEY)
+                        .build("chronofield:chrono_orb")
         );
 
         RETURN_PEARL_ENTITY = Registry.register(
@@ -580,7 +541,7 @@ public final class ModRegistry {
                         .clientTrackingRange(4)
                         .updateInterval(10)
                         .noSave()
-                        .build(RETURN_PEARL_ENTITY_KEY)
+                        .build("chronofield:return_pearl")
         );
 
         CHRONOPHAGE_ENTITY = Registry.register(
@@ -590,7 +551,7 @@ public final class ModRegistry {
                         .sized(0.7f, 2.9f)
                         .eyeHeight(2.55f)
                         .clientTrackingRange(8)
-                        .build(CHRONOPHAGE_ENTITY_KEY)
+                        .build("chronofield:chronophage")
         );
         FabricDefaultAttributeRegistry.register(CHRONOPHAGE_ENTITY, ChronophageEntity.createAttributes());
 
@@ -604,7 +565,7 @@ public final class ModRegistry {
         Registry.register(
                 BuiltInRegistries.CREATIVE_MODE_TAB,
                 id("chronofield_tab"),
-                FabricCreativeModeTab.builder()
+                FabricItemGroup.builder()
                         .icon(() -> new ItemStack(CHRONO_ANCHOR_ITEM))
                         .title(Component.translatable("itemGroup.chronofield"))
                         .displayItems((params, output) -> {

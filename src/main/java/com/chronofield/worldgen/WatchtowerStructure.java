@@ -8,7 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.NoiseColumn;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
@@ -28,20 +28,19 @@ public final class WatchtowerStructure extends Structure {
             instance.group(
                     settingsCodec(instance),
                     StructureTemplatePool.CODEC.fieldOf("start_pool").forGetter(s -> s.startPool),
-                    JigsawStructure.MaxDistance.CODEC.optionalFieldOf("max_distance_from_center",
-                            new JigsawStructure.MaxDistance(80)).forGetter(s -> s.maxDistanceFromCenter)
+                    com.mojang.serialization.Codec.intRange(1, 128).optionalFieldOf("max_distance_from_center", 80).forGetter(s -> s.maxDistanceFromCenter)
             ).apply(instance, WatchtowerStructure::new));
 
     private static final int SAMPLE_RADIUS = 10;
     private static final int MAX_SLOPE = 4;
 
     private final Holder<StructureTemplatePool> startPool;
-    private final JigsawStructure.MaxDistance maxDistanceFromCenter;
+    private final int maxDistanceFromCenter;
 
     public WatchtowerStructure(
             StructureSettings settings,
             Holder<StructureTemplatePool> startPool,
-            JigsawStructure.MaxDistance maxDistanceFromCenter
+            int maxDistanceFromCenter
     ) {
         super(settings);
         this.startPool = startPool;
@@ -66,13 +65,24 @@ public final class WatchtowerStructure extends Structure {
     }
 
     /**
-     * Null-safe dry-land column check for MC 26.4 ({@link NoiseColumn#SOLID} is {@code null}).
+     * Null-safe dry-land column check.
      * Accepts only columns whose topmost occupied block is solid ground with empty air directly above.
      */
     public static boolean isDryColumn(NoiseColumn col, int minY, int maxY) {
-        int sy = col.topBlockY();
-        int fy = col.findTopSolidBlockY();
-        return sy == fy && sy >= minY && sy + 1 < maxY && col.isSolid(sy) && col.isEmpty(sy + 1);
+        int sy = topBlockY(col, minY, maxY);
+        if (sy < minY || sy + 1 >= maxY) return false;
+        var top = col.getBlock(sy);
+        if (top == null || top.isAir() || !top.getFluidState().isEmpty()) return false;
+        var above = col.getBlock(sy + 1);
+        return above == null || above.isAir();
+    }
+
+    public static int topBlockY(NoiseColumn col, int minY, int maxY) {
+        for (int y = maxY - 1; y >= minY; y--) {
+            var state = col.getBlock(y);
+            if (state != null && !state.isAir()) return y;
+        }
+        return minY - 1;
     }
 
     @Override
@@ -89,8 +99,8 @@ public final class WatchtowerStructure extends Structure {
         ChunkGenerator generator = ctx.chunkGenerator();
         var heightAccessor = ctx.heightAccessor();
         var randomState = ctx.randomState();
-        int minY = heightAccessor.getMinY();
-        int maxY = heightAccessor.getMaxY();
+        int minY = heightAccessor.getMinBuildHeight();
+        int maxY = heightAccessor.getMaxBuildHeight();
         int i = 0;
         for (int dx : offsets) {
             for (int dz : offsets) {
@@ -98,7 +108,7 @@ public final class WatchtowerStructure extends Structure {
                 if (!isDryColumn(col, minY, maxY)) {
                     return Optional.empty();
                 }
-                int sy = col.topBlockY();
+                int sy = topBlockY(col, minY, maxY);
                 surfaceYs[i] = sy;
                 oceanFloorYs[i] = sy;
                 hasFluid[i] = false;

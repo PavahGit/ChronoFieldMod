@@ -32,7 +32,7 @@ public final class SyncLinks {
     private static final int MAX_LINKS = 128;
     private static final int THREAD_PARTICLES = 12;
     private static final double THREAD_MAX_DISTANCE_SQR = 64.0 * 64.0;
-    private static final DustParticleOptions THREAD_DUST = new DustParticleOptions(0x55FFDD, 0.7f);
+    private static final DustParticleOptions THREAD_DUST = new DustParticleOptions(net.minecraft.world.phys.Vec3.fromRGB24(0x55FFDD).toVector3f(), 0.7f);
 
     private record Mark(LivingEntity target, int expiresAt) {}
 
@@ -70,7 +70,7 @@ public final class SyncLinks {
                 || other.level() != level || !canLink(other) || isLinked(other)) {
             MARKS.put(key, new Mark(target, now + MARK_TICKS));
             if (shooter instanceof ServerPlayer player) {
-                player.sendOverlayMessage(Component.translatable("message.chronofield.sync_marked", target.getName()));
+                player.displayClientMessage(Component.translatable("message.chronofield.sync_marked", target.getName()), true);
             }
             return;
         }
@@ -81,7 +81,7 @@ public final class SyncLinks {
         Component message = Component.translatable("message.chronofield.sync_linked", other.getName(), target.getName());
         for (Entity notified : new Entity[] {shooter, other, target}) {
             if (notified == null || notified.level() != level) continue;
-            if (notified instanceof ServerPlayer player) player.sendOverlayMessage(message);
+            if (notified instanceof ServerPlayer player) player.displayClientMessage(message, true);
             level.playSound(null, notified.getX(), notified.getY(), notified.getZ(),
                     SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.3f);
         }
@@ -98,7 +98,7 @@ public final class SyncLinks {
 
     private static boolean canLink(LivingEntity entity) {
         return entity.isAlive() && !entity.isSpectator()
-                && !entity.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                && !entity.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                 && !ModEnchantments.hasTemporalProtection(entity);
     }
 

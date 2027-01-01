@@ -8,10 +8,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +37,16 @@ import org.jetbrains.annotations.Nullable;
  * - Survival-placed runes draw Flux from adjacent/relayed Temporal Capacitors and enforce a 5s cooldown.
  * Immune to ChronoFields so Survival cooldowns stay exact even inside their own Stasis/Slow bubble.
  */
+import com.mojang.serialization.MapCodec;
+
 public class ChronoRuneBlock extends BaseEntityBlock {
+    public static final MapCodec<ChronoRuneBlock> CODEC = simpleCodec(ChronoRuneBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final int MODE_STASIS = 0;
     public static final int MODE_SLOW = 1;
     public static final int MODE_ACCEL = 2;
@@ -93,8 +100,7 @@ public class ChronoRuneBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
-                                InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()) return;
         if (!(serverLevel.getBlockEntity(pos) instanceof ChronoRuneBlockEntity be)) return;
@@ -118,25 +124,25 @@ public class ChronoRuneBlock extends BaseEntityBlock {
             case MODE_ACCEL -> "message.chronofield.rune_mode_accel";
             default -> "message.chronofield.rune_mode_stasis";
         };
-        player.sendOverlayMessage(Component.translatable(modeKey));
+        player.displayClientMessage(Component.translatable(modeKey), true);
         return InteractionResult.SUCCESS;
     }
 
     public static boolean mayConfigure(ServerLevel level, BlockPos pos, Player player, ChronoRuneBlockEntity be) {
         if (!(player instanceof ServerPlayer sp)) return false;
         boolean allowed = level.mayInteract(sp, pos) && AnchorAccess.mayConfigure(
-                be.getOwner(), sp.getUUID(), sp.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER),
+                be.getOwner(), sp.getUUID(), sp.hasPermissions(2),
                 ChronoFieldConfig.get().anchorOwnerOnly);
         if (!allowed) {
-            sp.sendOverlayMessage(Component.translatable("message.chronofield.anchor_locked"));
+            sp.displayClientMessage(Component.translatable("message.chronofield.anchor_locked"), true);
         }
         return allowed;
     }
 
     public static InteractionResult toggleOwnerExempt(Player player, ChronoRuneBlockEntity be) {
         boolean next = be.toggleOwnerExempt();
-        player.sendOverlayMessage(Component.translatable(
-                next ? "message.chronofield.rune_exempt_on" : "message.chronofield.rune_exempt_off"));
+        player.displayClientMessage(Component.translatable(
+                next ? "message.chronofield.rune_exempt_on" : "message.chronofield.rune_exempt_off"), true);
         return InteractionResult.SUCCESS;
     }
 

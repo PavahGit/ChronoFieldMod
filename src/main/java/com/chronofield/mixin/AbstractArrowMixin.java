@@ -24,7 +24,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -102,7 +102,7 @@ public abstract class AbstractArrowMixin {
         if (!(self.level() instanceof ServerLevel level)) return;
         if (chronofield$beforeHit != null && living.isAlive()
                 && !(living instanceof Player p && p.isSpectator())
-                && !living.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                && !living.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                 && !ModEnchantments.hasTemporalProtection(living)) {
             RewindMarks.mark(level, living, chronofield$beforeHit);
             chronofield$beforeHit = null;
@@ -115,14 +115,14 @@ public abstract class AbstractArrowMixin {
         }
         if (chronofield$isFastForwardArrow()) {
             if (living.isAlive() && !(living instanceof Player p && p.isSpectator())
-                    && !living.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+                    && !living.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                     && !ModEnchantments.hasTemporalProtection(living)) {
                 FastForwardEffects.apply(level, living, FastForwardArrowItem.ENTITY_EFFECT_TICKS);
             }
             return;
         }
         if (!chronofield$isChronoArrow()) return;
-        if (living instanceof Player || !living.isAlive() || living.typeHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
+        if (living instanceof Player || !living.isAlive() || living.getType().builtInRegistryHolder().is(ChronoFieldTags.IMMUNE_ENTITIES)
                 || ModEnchantments.hasTemporalProtection(living)) {
             return;
         }
@@ -182,7 +182,7 @@ public abstract class AbstractArrowMixin {
                     FastForwardArrowItem.BUBBLE_TICKS, null);
             field.setEntityOnly(true);
             ChronoFieldManager.get(level).markDirtyAndSync(field);
-            level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(0xFFAA22, 1.0f),
+            level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(net.minecraft.world.phys.Vec3.fromRGB24(0xFFAA22).toVector3f(), 1.0f),
                     at.x, at.y, at.z, 20, 0.8, 0.8, 0.8, 0.04);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.75f);
         }
@@ -191,7 +191,7 @@ public abstract class AbstractArrowMixin {
     @Inject(method = "canHitEntity", at = @At("HEAD"), cancellable = true)
     private void chronofield$echoArrowsSpareFriends(Entity target, CallbackInfoReturnable<Boolean> cir) {
         AbstractArrow self = (AbstractArrow) (Object) this;
-        if (self.entityTags().contains(WorkerExecutor.ECHO_ARROW_TAG)
+        if (self.getTags().contains(WorkerExecutor.ECHO_ARROW_TAG)
                 && (!(target instanceof LivingEntity living) || !WorkerExecutor.isFairGame(living))) {
             cir.setReturnValue(false);
         }

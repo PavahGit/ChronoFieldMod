@@ -81,7 +81,7 @@ final class BlockActionUndo {
         if (!action.refund.isEmpty()) {
             ItemStack refund = action.refund.copy();
             if (!player.getInventory().add(refund) && !refund.isEmpty()) {
-                net.minecraft.world.entity.item.ItemEntity drop = player.spawnAtLocation(action.level, refund);
+                net.minecraft.world.entity.item.ItemEntity drop = player.spawnAtLocation(refund);
                 if (drop != null) drop.addTag(com.chronofield.core.ChronoFieldTags.PLAYER_DROP);
             }
         }
@@ -107,8 +107,7 @@ final class BlockActionUndo {
                     || expected.hasProperty(BlockStateProperties.BITES)
                     || expected.hasProperty(BlockStateProperties.RESPAWN_ANCHOR_CHARGES)
                     || expected.hasProperty(BlockStateProperties.LEVEL_COMPOSTER)
-                    || expected.hasProperty(BlockStateProperties.LEVEL_CAULDRON)
-                    || expected.hasProperty(BlockStateProperties.SEGMENT_AMOUNT);
+                    || expected.hasProperty(BlockStateProperties.LEVEL_CAULDRON);
             if ((before != null && before.is(expected.getBlock())) || hasCountState) {
                 if (!current.equals(expected)) return false;
                 continue;

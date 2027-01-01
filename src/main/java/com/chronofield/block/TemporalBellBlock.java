@@ -7,12 +7,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -31,7 +30,16 @@ import org.jetbrains.annotations.Nullable;
  * Opens a 16-block sphere that smoothly expands over 1.5 seconds (30 ticks), exempting only
  * the arrow's shooter. Stays open until the shooter closes it or 30 seconds (600 ticks) elapse.
  */
+import com.mojang.serialization.MapCodec;
+
 public class TemporalBellBlock extends BaseEntityBlock {
+    public static final MapCodec<TemporalBellBlock> CODEC = simpleCodec(TemporalBellBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final BooleanProperty RINGING = BooleanProperty.create("ringing");
 
     public TemporalBellBlock(Properties properties) {
@@ -82,7 +90,7 @@ public class TemporalBellBlock extends BaseEntityBlock {
         if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
         if (!(serverLevel.getBlockEntity(pos) instanceof TemporalBellBlockEntity be)) return InteractionResult.PASS;
 
-        boolean isOp = player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        boolean isOp = player.hasPermissions(2);
         if (be.isRinging()) {
             // Only the active shooter (or OP) can close the bell early; unowned bells require mayInteract
             boolean allowed = be.getActiveShooterId() != null
@@ -92,13 +100,13 @@ public class TemporalBellBlock extends BaseEntityBlock {
                 be.deactivate(serverLevel, pos, state, player);
                 return InteractionResult.SUCCESS;
             }
-            player.sendOverlayMessage(Component.translatable("message.chronofield.bell_active_other"));
+            player.displayClientMessage(Component.translatable("message.chronofield.bell_active_other"), true);
             return InteractionResult.SUCCESS;
         }
 
         if (!serverLevel.mayInteract(player, pos) || !AnchorAccess.mayConfigure(
                 be.getOwner(), player.getUUID(), isOp, ChronoFieldConfig.get().anchorOwnerOnly)) {
-            player.sendOverlayMessage(Component.translatable("message.chronofield.anchor_locked"));
+            player.displayClientMessage(Component.translatable("message.chronofield.anchor_locked"), true);
             return InteractionResult.SUCCESS;
         }
         be.cycleMode(player);
@@ -106,11 +114,12 @@ public class TemporalBellBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        if (level.getBlockEntity(pos) instanceof TemporalBellBlockEntity be) {
-            be.removeFieldOnly(level);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel
+                && level.getBlockEntity(pos) instanceof TemporalBellBlockEntity be) {
+            be.removeFieldOnly(serverLevel);
         }
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -119,7 +128,7 @@ public class TemporalBellBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return state.getValue(RINGING) ? 15 : 0;
     }
 }

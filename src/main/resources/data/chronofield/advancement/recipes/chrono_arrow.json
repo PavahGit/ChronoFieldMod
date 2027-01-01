@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "chronofield:chrono_arrow"
+        "recipe": "chronofield:chrono_arrow"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
